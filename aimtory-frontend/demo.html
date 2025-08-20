@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aimtory Document AI - Demo</title>
+    <link href="https://cdn.jsdelivr.net/npm/@mui/material@5.14.20/dist/material-ui.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { background: #1976d2; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .tabs { display: flex; background: white; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 15px; text-align: center; cursor: pointer; border: none; background: white; }
+        .tab.active { background: #1976d2; color: white; }
+        .tab:hover { background: #e3f2fd; }
+        .tab.active:hover { background: #1976d2; }
+        .content { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin: 5px; }
+        .btn-primary { background: #1976d2; color: white; }
+        .btn-secondary { background: #dc004e; color: white; }
+        .btn-outline { background: white; border: 1px solid #1976d2; color: #1976d2; }
+        .upload-area { border: 2px dashed #ccc; padding: 40px; text-align: center; border-radius: 8px; margin: 20px 0; }
+        .upload-area:hover { border-color: #1976d2; background: #f0f8ff; }
+        .result-area { background: #f8f9fa; padding: 15px; border-radius: 4px; margin: 10px 0; white-space: pre-wrap; }
+        .error { background: #ffebee; color: #c62828; padding: 10px; border-radius: 4px; margin: 10px 0; }
+        .success { background: #e8f5e8; color: #2e7d32; padding: 10px; border-radius: 4px; margin: 10px 0; }
+        .loading { color: #1976d2; }
+        .field-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        .field-table th, .field-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .field-table th { background: #f5f5f5; }
+        .confidence { padding: 2px 6px; border-radius: 3px; color: white; font-size: 12px; }
+        .confidence-high { background: #4caf50; }
+        .confidence-medium { background: #ff9800; }
+        .confidence-low { background: #f44336; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Aimtory Document AI - 문서 해석 (IDU)</h1>
+            <p>실시간 API 테스트 데모</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('extraction')">정보 추출</button>
+            <button class="tab" onclick="showTab('summarization')">정보 요약</button>
+            <button class="tab" onclick="showTab('tagging')">문서 태깅</button>
+        </div>
+
+        <!-- Extraction Tab -->
+        <div id="extraction" class="content">
+            <h2>📊 정보 추출</h2>
+            <p>PDF 문서에서 구조화된 정보를 추출합니다.</p>
+            
+            <div class="upload-area" onclick="document.getElementById('fileInput').click()" ondrop="handleFileDrop(event)" ondragover="handleDragOver(event)">
+                <div>📁 파일을 클릭하거나 드래그하여 업로드</div>
+                <small>지원 형식: PDF, JPEG, PNG, TXT (최대 20MB)</small>
+                <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.txt" style="display: none;" onchange="handleFileSelect(this.files)">
+            </div>
+            
+            <div id="uploadedFiles"></div>
+
+            <div>
+                <button class="btn btn-primary" onclick="testExtraction()">🔍 Sample.pdf로 정보 추출 (Gemini)</button>
+                <button class="btn btn-secondary" onclick="testExtractionLocal()">🧪 정보 추출 테스트 (Local Mock)</button>
+                <button class="btn btn-outline" onclick="loadSchemas()">📋 스키마 목록 보기</button>
+                <button class="btn btn-outline" onclick="checkJobs()">📈 작업 이력 보기</button>
+            </div>
+
+            <div id="extractionResult"></div>
+        </div>
+
+        <!-- Summarization Tab -->
+        <div id="summarization" class="content" style="display: none;">
+            <h2>📝 정보 요약</h2>
+            <p>문서의 핵심 내용을 요약합니다.</p>
+            
+            <div>
+                <label>길이: </label>
+                <select id="summaryLength">
+                    <option value="s">짧게 (S)</option>
+                    <option value="m" selected>보통 (M)</option>
+                    <option value="l">길게 (L)</option>
+                </select>
+                
+                <label>스타일: </label>
+                <select id="summaryStyle">
+                    <option value="formal" selected>Formal</option>
+                    <option value="Academic">Academic</option>
+                    <option value="Youtube">Youtube</option>
+                    <option value="Custom">Custom</option>
+                </select>
+                
+                <input type="text" id="customStyle" placeholder="커스텀 스타일 설명" style="display: none;">
+            </div>
+
+            <div>
+                <button class="btn btn-primary" onclick="testSummarization()">📝 Sample.pdf로 요약 테스트</button>
+            </div>
+
+            <div id="summarizationResult"></div>
+        </div>
+
+        <!-- Tagging Tab -->
+        <div id="tagging" class="content" style="display: none;">
+            <h2>🏷️ 문서 태깅</h2>
+            <p>문서에 자동으로 태그를 생성합니다.</p>
+            
+            <div>
+                <button class="btn btn-primary" onclick="testTagging()">🏷️ Sample.pdf로 태깅 테스트</button>
+            </div>
+
+            <div id="taggingResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        // Tab switching
+        function showTab(tabName) {
+            document.querySelectorAll('.content').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById(tabName).style.display = 'block';
+            event.target.classList.add('active');
+        }
+
+        // Style selector
+        document.getElementById('summaryStyle').addEventListener('change', function() {
+            const customInput = document.getElementById('customStyle');
+            if (this.value === 'Custom') {
+                customInput.style.display = 'inline';
+                customInput.required = true;
+            } else {
+                customInput.style.display = 'none';
+                customInput.required = false;
+            }
+        });
+
+        // File upload handlers
+        let uploadedFileId = null;
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function handleFileDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const files = e.dataTransfer.files;
+            handleFileSelect(files);
+        }
+
+        async function handleFileSelect(files) {
+            if (files.length === 0) return;
+            
+            const file = files[0];
+            const uploadDiv = document.getElementById('uploadedFiles');
+            uploadDiv.innerHTML = '<div class="loading">🔄 파일 업로드 중...</div>';
+
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const response = await fetch(API_BASE + '/api/documents/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Upload failed');
+                }
+
+                const result = await response.json();
+                uploadedFileId = result.document_id;
+                
+                uploadDiv.innerHTML = `
+                    <div class="success">✅ 파일 업로드 완료!</div>
+                    <div><strong>파일명:</strong> ${result.filename}</div>
+                    <div><strong>문서 ID:</strong> ${result.document_id}</div>
+                    <button class="btn btn-secondary" onclick="testExtractionWithUploaded()">🔍 업로드된 파일로 추출하기</button>
+                `;
+                
+            } catch (error) {
+                uploadDiv.innerHTML = `<div class="error">❌ 업로드 실패: ${error.message}</div>`;
+            }
+        }
+
+        async function testExtractionWithUploaded() {
+            if (!uploadedFileId) {
+                alert('먼저 파일을 업로드해주세요.');
+                return;
+            }
+
+            const resultDiv = document.getElementById('extractionResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 업로드된 파일에서 정보를 추출하는 중입니다...</div>';
+
+            try {
+                const result = await apiCall('/api/ai/extract', 'POST', {
+                    file_id: uploadedFileId,
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: `uploads/${uploadedFileId}.pdf`
+                    },
+                    provider: 'gemini',
+                    schema_id: 'default-invoice',
+                    metadata: {
+                        user_id: 'demo-user',
+                        is_new_user: false,
+                        original_filename: 'uploaded-file.pdf'
+                    }
+                });
+
+                displayExtractionResult(result, resultDiv);
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 오류: ${error.message}</div>`;
+            }
+        }
+
+        function displayExtractionResult(result, resultDiv) {
+            let html = '<div class="success">✅ 정보 추출 완료!</div>';
+            html += `<div><strong>제공자:</strong> ${result.result.provider} (${result.result.model})</div>`;
+            html += `<div><strong>처리 시간:</strong> ${result.result.elapsed_ms}ms</div><br>`;
+            
+            html += '<table class="field-table">';
+            html += '<thead><tr><th>필드명</th><th>추출값</th><th>신뢰도</th><th>페이지</th></tr></thead>';
+            html += '<tbody>';
+            
+            result.result.fields.forEach(field => {
+                const confidence = Math.round((field.confidence || 0) * 100);
+                const confidenceClass = confidence >= 80 ? 'confidence-high' : 
+                                      confidence >= 60 ? 'confidence-medium' : 'confidence-low';
+                
+                html += `<tr>
+                    <td><strong>${field.key}</strong></td>
+                    <td>${field.value || '값 없음'}</td>
+                    <td><span class="confidence ${confidenceClass}">${confidence}%</span></td>
+                    <td>${field.page || 1}</td>
+                </tr>`;
+            });
+            
+            html += '</tbody></table>';
+            resultDiv.innerHTML = html;
+        }
+
+        // API call helper
+        async function apiCall(endpoint, method = 'GET', data = null) {
+            const options = {
+                method,
+                headers: { 'Content-Type': 'application/json' }
+            };
+            if (data) {
+                options.body = JSON.stringify(data);
+                console.log('🚀 Sending request to:', API_BASE + endpoint);
+                console.log('📦 Request data:', JSON.stringify(data, null, 2));
+            }
+
+            try {
+                const response = await fetch(API_BASE + endpoint, options);
+                const result = await response.json();
+                console.log('📥 Response:', result);
+                
+                if (!response.ok) throw new Error(result.error || 'API call failed');
+                return result;
+            } catch (error) {
+                console.error('❌ API Error:', error);
+                throw new Error(`${error.message}`);
+            }
+        }
+
+        // Test extraction with Gemini
+        async function testExtraction() {
+            const resultDiv = document.getElementById('extractionResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 Gemini로 정보를 추출하는 중입니다...</div>';
+
+            try {
+                const result = await apiCall('/api/ai/extract', 'POST', {
+                    file_id: 'demo-test',
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: 'Sample.pdf'
+                    },
+                    provider: 'gemini',
+                    schema_id: 'default-invoice',
+                    metadata: {
+                        user_id: 'demo-user',
+                        is_new_user: false,
+                        original_filename: 'Sample.pdf'
+                    }
+                });
+
+                displayExtractionResult(result, resultDiv);
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Gemini 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Test extraction with Local Mock (for debugging)
+        async function testExtractionLocal() {
+            const resultDiv = document.getElementById('extractionResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 Local Mock으로 테스트 중입니다...</div>';
+
+            try {
+                const result = await apiCall('/api/ai/extract', 'POST', {
+                    file_id: 'local-test',
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: 'Sample.pdf'
+                    },
+                    provider: 'local',
+                    schema_id: 'default-invoice',
+                    metadata: {
+                        user_id: 'demo-user',
+                        is_new_user: false,
+                        original_filename: 'Sample.pdf'
+                    }
+                });
+
+                displayExtractionResult(result, resultDiv);
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ Local 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Test summarization
+        async function testSummarization() {
+            const resultDiv = document.getElementById('summarizationResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 문서를 요약하는 중입니다...</div>';
+
+            try {
+                const length = document.getElementById('summaryLength').value;
+                const style = document.getElementById('summaryStyle').value;
+                const customStyle = document.getElementById('customStyle').value;
+
+                const result = await apiCall('/api/ai/summarize', 'POST', {
+                    file_id: 'demo-test',
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: 'Sample.pdf'
+                    },
+                    provider: 'gemini',
+                    length: length,
+                    style: style,
+                    custom_style: style === 'Custom' ? customStyle : null,
+                    metadata: {
+                        user_id: 'demo-user',
+                        original_filename: 'Sample.pdf'
+                    }
+                });
+
+                let html = '<div class="success">✅ 요약 완료!</div>';
+                html += `<div><strong>제공자:</strong> ${result.result.provider} (${result.result.model})</div>`;
+                html += `<div><strong>처리 시간:</strong> ${result.result.elapsed_ms}ms</div>`;
+                html += `<div><strong>신뢰도:</strong> ${Math.round((result.result.confidence || 0) * 100)}%</div><br>`;
+                html += `<div class="result-area"><strong>📝 요약 결과:</strong><br><br>${result.result.summary}</div>`;
+                
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Test tagging
+        async function testTagging() {
+            const resultDiv = document.getElementById('taggingResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 문서에 태그를 생성하는 중입니다...</div>';
+
+            try {
+                const result = await apiCall('/api/ai/tag', 'POST', {
+                    file_id: 'demo-test',
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: 'Sample.pdf'
+                    },
+                    provider: 'gemini',
+                    metadata: {
+                        user_id: 'demo-user',
+                        original_filename: 'Sample.pdf'
+                    }
+                });
+
+                let html = '<div class="success">✅ 태깅 완료!</div>';
+                html += `<div><strong>제공자:</strong> ${result.result.provider} (${result.result.model})</div>`;
+                html += `<div><strong>처리 시간:</strong> ${result.result.elapsed_ms}ms</div><br>`;
+                
+                html += '<div><strong>🏷️ 생성된 태그:</strong><br><br>';
+                result.result.tags.forEach(tag => {
+                    const confidence = Math.round((tag.confidence || 0) * 100);
+                    const confidenceClass = confidence >= 80 ? 'confidence-high' : 
+                                          confidence >= 60 ? 'confidence-medium' : 'confidence-low';
+                    html += `<span style="display: inline-block; margin: 5px; padding: 5px 10px; background: #e3f2fd; border-radius: 15px;">
+                        ${tag.label} <span class="confidence ${confidenceClass}">${confidence}%</span>
+                    </span>`;
+                });
+                html += '</div>';
+                
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Load schemas
+        async function loadSchemas() {
+            const resultDiv = document.getElementById('extractionResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 스키마 목록을 불러오는 중입니다...</div>';
+
+            try {
+                const result = await apiCall('/api/schemas/');
+
+                let html = '<div class="success">✅ 스키마 목록 로드 완료!</div>';
+                html += '<table class="field-table">';
+                html += '<thead><tr><th>스키마명</th><th>설명</th><th>필드 수</th><th>활성</th></tr></thead>';
+                html += '<tbody>';
+                
+                result.schemas.forEach(schema => {
+                    html += `<tr>
+                        <td><strong>${schema.schema_name}</strong></td>
+                        <td>${schema.description || '설명 없음'}</td>
+                        <td>${schema.fields.length}개</td>
+                        <td>${schema.is_active ? '✅' : '❌'}</td>
+                    </tr>`;
+                });
+                
+                html += '</tbody></table>';
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Check jobs
+        async function checkJobs() {
+            const resultDiv = document.getElementById('extractionResult');
+            resultDiv.innerHTML = '<div class="loading">🔄 작업 이력을 불러오는 중입니다...</div>';
+
+            try {
+                const result = await apiCall('/api/ai/jobs');
+
+                let html = '<div class="success">✅ 작업 이력 로드 완료!</div>';
+                html += `<div><strong>총 작업 수:</strong> ${result.total}개</div><br>`;
+                
+                if (result.jobs.length > 0) {
+                    html += '<table class="field-table">';
+                    html += '<thead><tr><th>작업 유형</th><th>파일명</th><th>상태</th><th>신뢰도</th><th>실행 시간</th></tr></thead>';
+                    html += '<tbody>';
+                    
+                    result.jobs.forEach(job => {
+                        const confidence = job.confidence_avg ? Math.round(job.confidence_avg * 100) + '%' : '-';
+                        html += `<tr>
+                            <td><strong>${job.action}</strong></td>
+                            <td>${job.filename}</td>
+                            <td>${job.status}</td>
+                            <td>${confidence}</td>
+                            <td>${new Date(job.created_at).toLocaleString('ko-KR')}</td>
+                        </tr>`;
+                    });
+                    
+                    html += '</tbody></table>';
+                } else {
+                    html += '<div>작업 이력이 없습니다.</div>';
+                }
+                
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Check if backend is running on page load
+        window.onload = async function() {
+            try {
+                await fetch(API_BASE + '/healthz');
+                document.querySelector('.header').innerHTML += '<div style="color: #4caf50;">🟢 백엔드 서버 연결됨 (localhost:8000)</div>';
+            } catch {
+                document.querySelector('.header').innerHTML += '<div style="color: #f44336;">🔴 백엔드 서버 연결 실패 - python -m uvicorn main:app --reload --port 8000 을 실행하세요</div>';
+            }
+        };
+    </script>
+</body>
+</html>

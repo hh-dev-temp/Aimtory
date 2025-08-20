@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aimtory Document AI - Complete User Flow Demo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background: #f5f7fa; 
+            color: #2c3e50;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 0 20px; }
+        
+        /* Header */
+        .header { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; 
+            padding: 20px 0; 
+            margin-bottom: 20px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header h1 { margin: 0; font-size: 24px; font-weight: 700; }
+        .header p { margin: 5px 0 0 0; opacity: 0.9; }
+        .status-indicator { 
+            display: inline-block; 
+            width: 8px; 
+            height: 8px; 
+            border-radius: 50%; 
+            margin-right: 8px; 
+        }
+        .status-online { background: #2ecc71; }
+        .status-offline { background: #e74c3c; }
+        
+        /* Navigation Tabs */
+        .nav-tabs { 
+            display: flex; 
+            background: white; 
+            border-radius: 8px; 
+            overflow: hidden; 
+            margin-bottom: 20px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .tab { 
+            flex: 1; 
+            padding: 15px 20px; 
+            text-align: center; 
+            cursor: pointer; 
+            border: none; 
+            background: white; 
+            font-size: 16px;
+            font-weight: 500;
+            color: #7f8c8d;
+            transition: all 0.3s ease;
+        }
+        .tab.active { 
+            background: #667eea; 
+            color: white; 
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .tab:hover:not(.active) { 
+            background: #ecf0f1; 
+            color: #2c3e50;
+        }
+        
+        /* Content Areas */
+        .content { 
+            background: white; 
+            border-radius: 12px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .content-header {
+            background: linear-gradient(90deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .content-header h2 { 
+            margin: 0; 
+            font-size: 20px; 
+            color: #2c3e50; 
+            font-weight: 600;
+        }
+        .content-body { padding: 20px; }
+        
+        /* View Types */
+        .view-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .view-btn {
+            padding: 8px 16px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        .view-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        .view-btn:hover:not(.active) {
+            background: #f8f9fa;
+        }
+        
+        /* Split Layout */
+        .split-layout {
+            display: flex;
+            gap: 20px;
+            min-height: 600px;
+        }
+        .left-panel {
+            flex: 1;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .right-panel {
+            flex: 1;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        .document-preview {
+            flex: 1;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            color: #6c757d;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+        
+        /* Upload Area */
+        .upload-area { 
+            border: 2px dashed #bdc3c7; 
+            padding: 40px; 
+            text-align: center; 
+            border-radius: 12px; 
+            margin: 20px 0; 
+            background: #fdfdfd;
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover { 
+            border-color: #667eea; 
+            background: #f8f9fd; 
+            transform: translateY(-2px);
+        }
+        .upload-area.dragover {
+            border-color: #667eea;
+            background: #e3f2fd;
+        }
+        
+        /* Buttons */
+        .btn { 
+            padding: 10px 20px; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            margin: 5px; 
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        .btn-primary { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; 
+        }
+        .btn-primary:hover { 
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary { 
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); 
+            color: white; 
+        }
+        .btn-secondary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(245, 87, 108, 0.4);
+        }
+        .btn-outline { 
+            background: white; 
+            border: 2px solid #667eea; 
+            color: #667eea; 
+        }
+        .btn-outline:hover {
+            background: #667eea;
+            color: white;
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        /* Table Styles */
+        .data-table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin: 20px 0; 
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .data-table th, .data-table td { 
+            border: 1px solid #e9ecef; 
+            padding: 12px; 
+            text-align: left; 
+        }
+        .data-table th { 
+            background: linear-gradient(90deg, #f8f9fa 0%, #e9ecef 100%); 
+            font-weight: 600;
+            color: #495057;
+        }
+        .data-table tr:hover { 
+            background: #f8f9fa; 
+        }
+        
+        /* Result Areas */
+        .result-area { 
+            background: #f8f9fa; 
+            padding: 20px; 
+            border-radius: 8px; 
+            margin: 15px 0; 
+            white-space: pre-wrap; 
+            border-left: 4px solid #667eea;
+        }
+        .error { 
+            background: #fff5f5; 
+            color: #c53030; 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin: 10px 0; 
+            border-left: 4px solid #fc8181;
+        }
+        .success { 
+            background: #f0fff4; 
+            color: #2f855a; 
+            padding: 15px; 
+            border-radius: 8px; 
+            margin: 10px 0; 
+            border-left: 4px solid #68d391;
+        }
+        .loading { 
+            color: #667eea; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px;
+        }
+        
+        /* Confidence Badges */
+        .confidence { 
+            padding: 4px 8px; 
+            border-radius: 12px; 
+            color: white; 
+            font-size: 12px; 
+            font-weight: 600;
+        }
+        .confidence-high { background: #48bb78; }
+        .confidence-medium { background: #ed8936; }
+        .confidence-low { background: #f56565; }
+        
+        /* Tag Styles */
+        .tag {
+            display: inline-block;
+            background: #e3f2fd;
+            color: #1976d2;
+            padding: 4px 12px;
+            border-radius: 16px;
+            margin: 2px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .tag.removable {
+            padding-right: 8px;
+            cursor: pointer;
+        }
+        .tag.removable:after {
+            content: ' ×';
+            margin-left: 6px;
+            font-weight: bold;
+        }
+        
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #495057;
+        }
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+        
+        /* Summary Options */
+        .summary-options {
+            display: flex;
+            gap: 15px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .option-group {
+            flex: 1;
+            min-width: 200px;
+        }
+        .option-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .option-btn {
+            padding: 6px 12px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+        .option-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+        
+        /* Chat Interface */
+        .chat-container {
+            height: 500px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+        .chat-message {
+            margin-bottom: 15px;
+            display: flex;
+            gap: 10px;
+        }
+        .chat-message.user {
+            justify-content: flex-end;
+        }
+        .chat-message.assistant {
+            justify-content: flex-start;
+        }
+        .message-bubble {
+            max-width: 70%;
+            padding: 10px 15px;
+            border-radius: 18px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .message-bubble.user {
+            background: #667eea;
+            color: white;
+        }
+        .message-bubble.assistant {
+            background: white;
+            border: 1px solid #dee2e6;
+        }
+        .chat-input {
+            display: flex;
+            padding: 15px;
+            border-top: 1px solid #dee2e6;
+            background: white;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 20px;
+            margin-right: 10px;
+            outline: none;
+        }
+        .chat-input button {
+            border-radius: 20px;
+            padding: 8px 20px;
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .split-layout {
+                flex-direction: column;
+            }
+            .summary-options {
+                flex-direction: column;
+            }
+            .nav-tabs {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <h1>🤖 Aimtory Document AI - 문서 해석 (IDU)</h1>
+            <p id="status-text">
+                <span id="backend-status" class="status-indicator status-offline"></span>
+                실시간 백엔드 연결 상태 확인 중...
+            </p>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <button class="tab active" onclick="showMainTab('extraction')">📊 정보 추출</button>
+            <button class="tab" onclick="showMainTab('summarization')">📝 정보 요약</button>
+            <button class="tab" onclick="showMainTab('tagging')">🏷️ 문서 태깅</button>
+        </div>
+
+        <!-- Information Extraction Tab -->
+        <div id="extraction" class="tab-content">
+            <div class="content">
+                <div class="content-header">
+                    <h2>📊 정보 추출</h2>
+                    <div class="view-selector">
+                        <button class="view-btn active" onclick="showView('extraction', 'list')">리스트 뷰</button>
+                        <button class="view-btn" onclick="showView('extraction', 'detail')">정보 추출 뷰</button>
+                        <button class="view-btn" onclick="showView('extraction', 'chat')">문서 기반 질의응답</button>
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div id="extraction-list" class="content-body view-content">
+                    <div class="upload-area" onclick="document.getElementById('fileInput1').click()" 
+                         ondrop="handleFileDrop(event)" ondragover="handleDragOver(event)">
+                        <div style="font-size: 18px; margin-bottom: 10px;">📁 파일을 클릭하거나 드래그하여 업로드</div>
+                        <small>지원 형식: PDF, JPEG, PNG, TXT (최대 20MB)</small>
+                        <input type="file" id="fileInput1" accept=".pdf,.jpg,.jpeg,.png,.txt" style="display: none;" onchange="handleFileSelect(this.files, 'extraction')">
+                    </div>
+
+                    <div id="currentFileInfo" style="background: #e3f2fd; padding: 10px; border-radius: 8px; margin: 10px 0; color: #1976d2; font-size: 14px;">
+                        📄 현재 선택된 파일: Sample.pdf (기본 샘플 파일)
+                    </div>
+
+                    <div style="display: flex; gap: 15px; margin: 20px 0; flex-wrap: wrap;">
+                        <button class="btn btn-primary" onclick="testExtraction()">🔍 문서 정보 추출</button>
+                        <button class="btn btn-secondary" onclick="batchExtraction()">📦 일괄 정보추출 (선택된 문서)</button>
+                        <button class="btn btn-outline" onclick="loadSchemas()">📋 스키마 관리</button>
+                        <button class="btn btn-outline" onclick="checkJobs()">📈 작업 이력</button>
+                    </div>
+
+                    <!-- Document List Table -->
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll()"></th>
+                                <th>파일명</th>
+                                <th>상태</th>
+                                <th>신뢰도</th>
+                                <th>날짜</th>
+                                <th>작업</th>
+                            </tr>
+                        </thead>
+                        <tbody id="documentList">
+                            <!-- Documents will be populated here -->
+                        </tbody>
+                    </table>
+
+                    <div id="extractionListResult"></div>
+                </div>
+
+                <!-- Detail View -->
+                <div id="extraction-detail" class="content-body view-content" style="display: none;">
+                    <div class="split-layout">
+                        <div class="left-panel">
+                            <h3>📋 추출된 정보</h3>
+                            <div>
+                                <button class="btn btn-primary" onclick="startExtraction()">🔍 정보 추출 시작하기</button>
+                                <button class="btn btn-outline" onclick="reExtract()">🔄 재추출</button>
+                                <button class="btn btn-success" onclick="confirmResults()">✅ 결과 확정</button>
+                            </div>
+                            <div id="extractionDetailResult">
+                                <div style="text-align: center; padding: 40px; color: #6c757d;">
+                                    추출할 문서를 선택하고 '정보 추출 시작하기' 버튼을 클릭하세요.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="right-panel">
+                            <h3>📄 문서 미리보기</h3>
+                            <div class="document-preview">
+                                <div>
+                                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                                    <div>Sample.pdf</div>
+                                    <div style="font-size: 12px; margin-top: 10px; color: #adb5bd;">
+                                        PDF 미리보기는 개발 중입니다.<br>
+                                        실제 구현 시 PDF 뷰어가 표시됩니다.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat View -->
+                <div id="extraction-chat" class="content-body view-content" style="display: none;">
+                    <div class="split-layout">
+                        <div class="left-panel">
+                            <h3>💬 문서 기반 질의응답</h3>
+                            <div class="chat-container">
+                                <div class="chat-messages" id="chatMessages">
+                                    <div class="chat-message assistant">
+                                        <div class="message-bubble assistant">
+                                            안녕하세요! 업로드된 문서에 대해 궁금한 점을 질문해주세요. 문서의 내용을 분석하여 답변해드리겠습니다.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chat-input">
+                                    <input type="text" id="chatInput" placeholder="문서에 대해 질문하세요..." onkeypress="handleChatKeyPress(event)">
+                                    <button class="btn btn-primary" onclick="sendChatMessage()">전송</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="right-panel">
+                            <h3>📄 문서 미리보기</h3>
+                            <div class="document-preview">
+                                <div>
+                                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                                    <div>Sample.pdf</div>
+                                    <div style="font-size: 12px; margin-top: 10px; color: #adb5bd;">
+                                        문서 내용을 기반으로 AI가 답변합니다.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Information Summarization Tab -->
+        <div id="summarization" class="tab-content" style="display: none;">
+            <div class="content">
+                <div class="content-header">
+                    <h2>📝 정보 요약</h2>
+                    <div class="view-selector">
+                        <button class="view-btn active" onclick="showView('summarization', 'list')">리스트 뷰</button>
+                        <button class="view-btn" onclick="showView('summarization', 'detail')">정보 요약 뷰</button>
+                        <button class="view-btn" onclick="showView('summarization', 'chat')">문서 기반 질의응답</button>
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div id="summarization-list" class="content-body view-content">
+                    <div class="upload-area" onclick="document.getElementById('fileInput2').click()" 
+                         ondrop="handleFileDrop(event)" ondragover="handleDragOver(event)">
+                        <div style="font-size: 18px; margin-bottom: 10px;">📁 파일을 클릭하거나 드래그하여 업로드</div>
+                        <small>지원 형식: PDF, JPEG, PNG, TXT (최대 20MB)</small>
+                        <input type="file" id="fileInput2" accept=".pdf,.jpg,.jpeg,.png,.txt" style="display: none;" onchange="handleFileSelect(this.files, 'summarization')">
+                    </div>
+
+                    <div style="display: flex; gap: 15px; margin: 20px 0; flex-wrap: wrap;">
+                        <button class="btn btn-primary" onclick="testSummarization()">📝 문서 요약</button>
+                        <button class="btn btn-secondary" onclick="batchSummarization()">📦 일괄 정보요약 (선택된 문서)</button>
+                        <button class="btn btn-outline" onclick="loadSummaryHistory()">📋 요약 이력</button>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox"></th>
+                                <th>파일명</th>
+                                <th>상태</th>
+                                <th>신뢰도</th>
+                                <th>날짜</th>
+                                <th>작업</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox"></td>
+                                <td>Sample.pdf (125 KB)</td>
+                                <td><span class="confidence confidence-high">요약완료</span></td>
+                                <td><span class="confidence confidence-high">92%</span></td>
+                                <td>2025-08-20</td>
+                                <td>
+                                    <button class="btn btn-outline" onclick="showView('summarization', 'detail')">보기</button>
+                                    <button class="btn btn-primary" onclick="testSummarization()">요약</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div id="summarizationListResult"></div>
+                </div>
+
+                <!-- Detail View -->
+                <div id="summarization-detail" class="content-body view-content" style="display: none;">
+                    <div class="split-layout">
+                        <div class="left-panel">
+                            <h3>⚙️ 요약 옵션</h3>
+                            <div class="summary-options">
+                                <div class="option-group">
+                                    <label class="form-label">길이</label>
+                                    <div class="option-buttons">
+                                        <button class="option-btn" onclick="setSummaryLength('s')">짧게 (S)</button>
+                                        <button class="option-btn active" onclick="setSummaryLength('m')">보통 (M)</button>
+                                        <button class="option-btn" onclick="setSummaryLength('l')">길게 (L)</button>
+                                    </div>
+                                </div>
+                                <div class="option-group">
+                                    <label class="form-label">스타일</label>
+                                    <div class="option-buttons">
+                                        <button class="option-btn active" onclick="setSummaryStyle('formal')">Formal</button>
+                                        <button class="option-btn" onclick="setSummaryStyle('Academic')">Academic</button>
+                                        <button class="option-btn" onclick="setSummaryStyle('Youtube')">YouTube</button>
+                                        <button class="option-btn" onclick="setSummaryStyle('Custom')">Custom</button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="form-group" id="customStyleGroup" style="display: none;">
+                                <label class="form-label">커스텀 스타일</label>
+                                <input type="text" class="form-control" id="customStyleInput" placeholder="원하는 요약 스타일을 설명해주세요">
+                            </div>
+
+                            <div>
+                                <button class="btn btn-primary" onclick="startSummarization()">📝 정보 요약 시작하기</button>
+                                <button class="btn btn-outline" onclick="reSummarize()">🔄 재요약</button>
+                                <button class="btn btn-success" onclick="confirmSummary()">✅ 결과 확정</button>
+                            </div>
+
+                            <h3>📝 요약 결과</h3>
+                            <div id="summarizationDetailResult">
+                                <div style="text-align: center; padding: 40px; color: #6c757d;">
+                                    요약 옵션을 선택하고 '정보 요약 시작하기' 버튼을 클릭하세요.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="right-panel">
+                            <h3>📄 문서 미리보기</h3>
+                            <div class="document-preview">
+                                <div>
+                                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                                    <div>Sample.pdf</div>
+                                    <div style="font-size: 12px; margin-top: 10px; color: #adb5bd;">
+                                        원본 문서를 확인하며 요약 결과를 검토하세요.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat View (same as extraction) -->
+                <div id="summarization-chat" class="content-body view-content" style="display: none;">
+                    <div class="split-layout">
+                        <div class="left-panel">
+                            <h3>💬 문서 기반 질의응답</h3>
+                            <div class="chat-container">
+                                <div class="chat-messages" id="chatMessagesSummarization">
+                                    <div class="chat-message assistant">
+                                        <div class="message-bubble assistant">
+                                            안녕하세요! 요약된 문서에 대해 궁금한 점을 질문해주세요.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chat-input">
+                                    <input type="text" id="chatInputSummarization" placeholder="문서에 대해 질문하세요..." onkeypress="handleChatKeyPress(event, 'summarization')">
+                                    <button class="btn btn-primary" onclick="sendChatMessage('summarization')">전송</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="right-panel">
+                            <h3>📄 문서 미리보기</h3>
+                            <div class="document-preview">
+                                <div>
+                                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                                    <div>Sample.pdf</div>
+                                    <div style="font-size: 12px; margin-top: 10px; color: #adb5bd;">
+                                        문서 내용을 기반으로 AI가 답변합니다.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Document Tagging Tab -->
+        <div id="tagging" class="tab-content" style="display: none;">
+            <div class="content">
+                <div class="content-header">
+                    <h2>🏷️ 문서 태깅</h2>
+                    <div class="view-selector">
+                        <button class="view-btn active" onclick="showView('tagging', 'list')">리스트 뷰</button>
+                        <button class="view-btn" onclick="showView('tagging', 'detail')">문서 태깅 뷰</button>
+                        <button class="view-btn" onclick="showView('tagging', 'chat')">문서 기반 질의응답</button>
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div id="tagging-list" class="content-body view-content">
+                    <div class="upload-area" onclick="document.getElementById('fileInput3').click()" 
+                         ondrop="handleFileDrop(event)" ondragover="handleDragOver(event)">
+                        <div style="font-size: 18px; margin-bottom: 10px;">📁 파일을 클릭하거나 드래그하여 업로드</div>
+                        <small>지원 형식: PDF, JPEG, PNG, TXT (최대 20MB)</small>
+                        <input type="file" id="fileInput3" accept=".pdf,.jpg,.jpeg,.png,.txt" style="display: none;" onchange="handleFileSelect(this.files, 'tagging')">
+                    </div>
+
+                    <div style="display: flex; gap: 15px; margin: 20px 0; flex-wrap: wrap;">
+                        <button class="btn btn-primary" onclick="testTagging()">🏷️ 문서 태깅</button>
+                        <button class="btn btn-secondary" onclick="batchTagging()">📦 일괄 태그 생성 (선택된 문서)</button>
+                        <button class="btn btn-outline" onclick="loadTagHistory()">📋 태그 이력</button>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox"></th>
+                                <th>파일명</th>
+                                <th>상태</th>
+                                <th>신뢰도</th>
+                                <th>날짜</th>
+                                <th>태그 미리보기</th>
+                                <th>작업</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><input type="checkbox"></td>
+                                <td>Sample.pdf (125 KB)</td>
+                                <td><span class="confidence confidence-high">태깅완료</span></td>
+                                <td><span class="confidence confidence-high">88%</span></td>
+                                <td>2025-08-20</td>
+                                <td>
+                                    <span class="tag">학위수여식</span>
+                                    <span class="tag">학위복</span>
+                                </td>
+                                <td>
+                                    <button class="btn btn-outline" onclick="showView('tagging', 'detail')">보기</button>
+                                    <button class="btn btn-primary" onclick="testTagging()">태깅</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div id="taggingListResult"></div>
+                </div>
+
+                <!-- Detail View -->
+                <div id="tagging-detail" class="content-body view-content" style="display: none;">
+                    <div class="split-layout">
+                        <div class="left-panel">
+                            <h3>🏷️ 문서 태그 관리</h3>
+                            
+                            <div>
+                                <button class="btn btn-primary" onclick="startTagging()">🏷️ 태그 생성 시작하기</button>
+                                <button class="btn btn-outline" onclick="reTag()">🔄 재태깅</button>
+                                <button class="btn btn-success" onclick="confirmTags()">✅ 태그 확정</button>
+                            </div>
+
+                            <h4>🤖 AI 추천 태그</h4>
+                            <div id="aiSuggestedTags" style="margin: 15px 0;">
+                                <div style="text-align: center; padding: 20px; color: #6c757d;">
+                                    '태그 생성 시작하기' 버튼을 클릭하면 AI가 태그를 추천합니다.
+                                </div>
+                            </div>
+
+                            <h4>✏️ 수동 태그 추가</h4>
+                            <div class="form-group">
+                                <input type="text" class="form-control" id="manualTagInput" placeholder="태그 입력 후 Enter" onkeypress="handleTagKeyPress(event)">
+                            </div>
+
+                            <h4>📋 확정된 태그</h4>
+                            <div id="finalTags" style="margin: 15px 0;">
+                                <div style="text-align: center; padding: 20px; color: #6c757d;">
+                                    확정된 태그가 없습니다.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="right-panel">
+                            <h3>📄 문서 미리보기</h3>
+                            <div class="document-preview">
+                                <div>
+                                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                                    <div>Sample.pdf</div>
+                                    <div style="font-size: 12px; margin-top: 10px; color: #adb5bd;">
+                                        문서 내용을 분석하여 관련 태그를 생성합니다.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat View (same as extraction) -->
+                <div id="tagging-chat" class="content-body view-content" style="display: none;">
+                    <div class="split-layout">
+                        <div class="left-panel">
+                            <h3>💬 문서 기반 질의응답</h3>
+                            <div class="chat-container">
+                                <div class="chat-messages" id="chatMessagesTagging">
+                                    <div class="chat-message assistant">
+                                        <div class="message-bubble assistant">
+                                            안녕하세요! 태깅된 문서에 대해 궁금한 점을 질문해주세요.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chat-input">
+                                    <input type="text" id="chatInputTagging" placeholder="문서에 대해 질문하세요..." onkeypress="handleChatKeyPress(event, 'tagging')">
+                                    <button class="btn btn-primary" onclick="sendChatMessage('tagging')">전송</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="right-panel">
+                            <h3>📄 문서 미리보기</h3>
+                            <div class="document-preview">
+                                <div>
+                                    <div style="font-size: 48px; margin-bottom: 15px;">📄</div>
+                                    <div>Sample.pdf</div>
+                                    <div style="font-size: 12px; margin-top: 10px; color: #adb5bd;">
+                                        문서 내용을 기반으로 AI가 답변합니다.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        
+        // Global state
+        let currentSummaryLength = 'm';
+        let currentSummaryStyle = 'formal';
+        let currentSessionId = null;
+        let uploadedFileId = null;
+        let selectedDocuments = [];
+        let suggestedTags = [];
+        let finalTagsList = [];
+
+        // Tab and view management
+        function showMainTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Show/hide tab content
+            document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+            document.getElementById(tabName).style.display = 'block';
+            
+            // Reset to list view
+            showView(tabName, 'list');
+        }
+
+        function showView(tab, view) {
+            // Update view buttons
+            const tabElement = document.getElementById(tab);
+            tabElement.querySelectorAll('.view-btn').forEach(el => el.classList.remove('active'));
+            tabElement.querySelector(`[onclick="showView('${tab}', '${view}')"]`).classList.add('active');
+            
+            // Show/hide view content
+            tabElement.querySelectorAll('.view-content').forEach(el => el.style.display = 'none');
+            document.getElementById(`${tab}-${view}`).style.display = 'block';
+        }
+
+        // File upload handlers
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.add('dragover');
+        }
+
+        function handleFileDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            handleFileSelect(files, 'general');
+        }
+
+        async function handleFileSelect(files, context) {
+            if (files.length === 0) return;
+            
+            const file = files[0];
+            showMessage(`🔄 ${file.name} 업로드 중...`, 'loading');
+
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const response = await fetch(API_BASE + '/api/documents/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Upload failed');
+                }
+
+                const result = await response.json();
+                uploadedFileId = result.document_id;
+                
+                showMessage(`✅ ${result.filename} 업로드 완료! (ID: ${result.document_id})`, 'success');
+                
+                // Update current file info display
+                const fileInfoDiv = document.getElementById('currentFileInfo');
+                if (fileInfoDiv) {
+                    fileInfoDiv.innerHTML = `📄 현재 선택된 파일: ${result.filename} (업로드됨 - ID: ${result.document_id})`;
+                    fileInfoDiv.style.background = '#e8f5e8';
+                    fileInfoDiv.style.color = '#2e7d32';
+                }
+                
+                // Update document list
+                updateDocumentList();
+                
+            } catch (error) {
+                showMessage(`❌ 업로드 실패: ${error.message}`, 'error');
+            }
+        }
+
+        // Update document list
+        function updateDocumentList() {
+            const tbody = document.getElementById('documentList');
+            if (!tbody) return;
+            
+            tbody.innerHTML = `
+                <tr>
+                    <td><input type="checkbox" onchange="toggleDocumentSelection('sample-1')"></td>
+                    <td>Sample.pdf (125 KB)</td>
+                    <td><span class="confidence confidence-high">업로드됨</span></td>
+                    <td><span class="confidence confidence-medium">-</span></td>
+                    <td>2025-08-20</td>
+                    <td>
+                        <button class="btn btn-outline" onclick="showView('extraction', 'detail')">보기</button>
+                        <button class="btn btn-primary" onclick="testExtraction()">추출</button>
+                    </td>
+                </tr>
+            `;
+        }
+
+        function toggleDocumentSelection(docId) {
+            if (selectedDocuments.includes(docId)) {
+                selectedDocuments = selectedDocuments.filter(id => id !== docId);
+            } else {
+                selectedDocuments.push(docId);
+            }
+        }
+
+        function toggleSelectAll() {
+            const checkboxes = document.querySelectorAll('#documentList input[type="checkbox"]');
+            const selectAllCheckbox = document.getElementById('selectAll');
+            
+            checkboxes.forEach(cb => {
+                cb.checked = selectAllCheckbox.checked;
+            });
+            
+            selectedDocuments = selectAllCheckbox.checked ? ['sample-1'] : [];
+        }
+
+        // API call helper
+        async function apiCall(endpoint, method = 'GET', data = null) {
+            const options = {
+                method,
+                headers: { 'Content-Type': 'application/json' }
+            };
+            if (data) {
+                options.body = JSON.stringify(data);
+                console.log('🚀 Sending request to:', API_BASE + endpoint);
+                console.log('📦 Request data:', JSON.stringify(data, null, 2));
+            }
+
+            try {
+                const response = await fetch(API_BASE + endpoint, options);
+                const result = await response.json();
+                console.log('📥 Response:', result);
+                
+                if (!response.ok) throw new Error(result.error || 'API call failed');
+                return result;
+            } catch (error) {
+                console.error('❌ API Error:', error);
+                throw error;
+            }
+        }
+
+        // AI Operations
+        async function testExtraction() {
+            const resultDiv = document.getElementById('extractionDetailResult') || document.getElementById('extractionListResult');
+            
+            // Check if user uploaded a file
+            let filePath = 'Sample.pdf';
+            let fileName = 'Sample.pdf';
+            let fileId = 'demo-test';
+            
+            if (uploadedFileId) {
+                filePath = `uploads/${uploadedFileId}.pdf`;
+                fileName = `uploaded-${uploadedFileId}.pdf`;
+                fileId = uploadedFileId;
+                resultDiv.innerHTML = `<div class="loading"><span class="spinner"></span> Gemini로 업로드된 파일을 추출하는 중입니다...</div>`;
+            } else {
+                resultDiv.innerHTML = '<div class="loading"><span class="spinner"></span> Gemini로 Sample.pdf를 추출하는 중입니다...</div>';
+            }
+
+            try {
+                const result = await apiCall('/api/ai/extract', 'POST', {
+                    file_id: fileId,
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: filePath
+                    },
+                    provider: 'gemini',
+                    schema_id: 'default-invoice',
+                    metadata: {
+                        user_id: 'demo-user',
+                        is_new_user: false,
+                        original_filename: fileName
+                    }
+                });
+
+                displayExtractionResult(result, resultDiv);
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 추출 오류: ${error.message}</div>`;
+            }
+        }
+
+        function displayExtractionResult(result, resultDiv) {
+            let html = '<div class="success">✅ 정보 추출 완료!</div>';
+            html += `<div><strong>제공자:</strong> ${result.result.provider} (${result.result.model})</div>`;
+            html += `<div><strong>처리 시간:</strong> ${result.result.elapsed_ms}ms</div><br>`;
+            
+            html += '<table class="data-table">';
+            html += '<thead><tr><th>필드명</th><th>추출값</th><th>신뢰도</th><th>페이지</th><th>편집</th></tr></thead>';
+            html += '<tbody>';
+            
+            result.result.fields.forEach((field, index) => {
+                const confidence = Math.round((field.confidence || 0) * 100);
+                const confidenceClass = confidence >= 80 ? 'confidence-high' : 
+                                      confidence >= 60 ? 'confidence-medium' : 'confidence-low';
+                
+                html += `<tr>
+                    <td><strong>${field.key}</strong></td>
+                    <td><input type="text" value="${field.value || ''}" class="form-control" style="width: 100%; border: none; background: transparent;" onchange="updateFieldValue(${index}, this.value)"></td>
+                    <td><span class="confidence ${confidenceClass}">${confidence}%</span></td>
+                    <td>${field.page || 1}</td>
+                    <td><button class="btn btn-outline" onclick="deleteField(${index})">삭제</button></td>
+                </tr>`;
+            });
+            
+            html += '</tbody></table>';
+            html += '<div style="margin-top: 20px;">';
+            html += '<button class="btn btn-outline" onclick="addNewField()">+ 필드 추가</button>';
+            html += '<button class="btn btn-success" onclick="saveExtractionResults()">💾 결과 저장</button>';
+            html += '</div>';
+            
+            resultDiv.innerHTML = html;
+        }
+
+        // Summary functions
+        function setSummaryLength(length) {
+            currentSummaryLength = length;
+            document.querySelectorAll('.option-group .option-btn').forEach(btn => {
+                if (btn.textContent.includes('(S)') || btn.textContent.includes('(M)') || btn.textContent.includes('(L)')) {
+                    btn.classList.remove('active');
+                }
+            });
+            event.target.classList.add('active');
+        }
+
+        function setSummaryStyle(style) {
+            currentSummaryStyle = style;
+            const styleButtons = document.querySelectorAll('.option-group:nth-child(2) .option-btn');
+            styleButtons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            const customGroup = document.getElementById('customStyleGroup');
+            if (style === 'Custom') {
+                customGroup.style.display = 'block';
+            } else {
+                customGroup.style.display = 'none';
+            }
+        }
+
+        async function testSummarization() {
+            const resultDiv = document.getElementById('summarizationDetailResult') || document.getElementById('summarizationListResult');
+            
+            // Check if user uploaded a file
+            let filePath = 'Sample.pdf';
+            let fileName = 'Sample.pdf';
+            let fileId = 'demo-test';
+            
+            if (uploadedFileId) {
+                filePath = `uploads/${uploadedFileId}.pdf`;
+                fileName = `uploaded-${uploadedFileId}.pdf`;
+                fileId = uploadedFileId;
+                resultDiv.innerHTML = '<div class="loading"><span class="spinner"></span> 업로드된 파일을 요약하는 중입니다...</div>';
+            } else {
+                resultDiv.innerHTML = '<div class="loading"><span class="spinner"></span> Sample.pdf를 요약하는 중입니다...</div>';
+            }
+
+            try {
+                const customStyle = document.getElementById('customStyleInput')?.value;
+                
+                const result = await apiCall('/api/ai/summarize', 'POST', {
+                    file_id: fileId,
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: filePath
+                    },
+                    provider: 'gemini',
+                    length: currentSummaryLength,
+                    style: currentSummaryStyle,
+                    custom_style: currentSummaryStyle === 'Custom' ? customStyle : null,
+                    metadata: {
+                        user_id: 'demo-user',
+                        original_filename: fileName
+                    }
+                });
+
+                let html = '<div class="success">✅ 요약 완료!</div>';
+                html += `<div><strong>제공자:</strong> ${result.result.provider} (${result.result.model})</div>`;
+                html += `<div><strong>처리 시간:</strong> ${result.result.elapsed_ms}ms</div>`;
+                html += `<div><strong>신뢰도:</strong> ${Math.round((result.result.confidence || 0) * 100)}%</div><br>`;
+                
+                html += '<div class="form-group">';
+                html += '<label class="form-label">📝 요약 결과 (편집 가능)</label>';
+                html += `<textarea class="form-control" rows="10" style="resize: vertical;">${result.result.summary}</textarea>`;
+                html += '</div>';
+                
+                html += '<div style="margin-top: 15px;">';
+                html += '<button class="btn btn-success" onclick="saveSummaryResults()">💾 요약 저장</button>';
+                html += '<button class="btn btn-outline" onclick="exportSummary()">📄 내보내기</button>';
+                html += '</div>';
+                
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 요약 오류: ${error.message}</div>`;
+            }
+        }
+
+        // Tagging functions
+        async function testTagging() {
+            const resultDiv = document.getElementById('aiSuggestedTags') || document.getElementById('taggingListResult');
+            
+            // Check if user uploaded a file
+            let filePath = 'Sample.pdf';
+            let fileName = 'Sample.pdf';
+            let fileId = 'demo-test';
+            
+            if (uploadedFileId) {
+                filePath = `uploads/${uploadedFileId}.pdf`;
+                fileName = `uploaded-${uploadedFileId}.pdf`;
+                fileId = uploadedFileId;
+                resultDiv.innerHTML = '<div class="loading"><span class="spinner"></span> 업로드된 파일에 태그를 생성하는 중입니다...</div>';
+            } else {
+                resultDiv.innerHTML = '<div class="loading"><span class="spinner"></span> Sample.pdf에 태그를 생성하는 중입니다...</div>';
+            }
+
+            try {
+                const result = await apiCall('/api/ai/tag', 'POST', {
+                    file_id: fileId,
+                    storage: {
+                        storage_type: 'local',
+                        path_or_key: filePath
+                    },
+                    provider: 'gemini',
+                    metadata: {
+                        user_id: 'demo-user',
+                        original_filename: fileName
+                    }
+                });
+
+                suggestedTags = result.result.tags;
+                
+                let html = '<div class="success">✅ AI 태그 생성 완료!</div>';
+                html += `<div><strong>제공자:</strong> ${result.result.provider} (${result.result.model})</div>`;
+                html += `<div><strong>처리 시간:</strong> ${result.result.elapsed_ms}ms</div><br>`;
+                
+                html += '<div style="margin: 15px 0;">';
+                result.result.tags.forEach((tag, index) => {
+                    const confidence = Math.round((tag.confidence || 0) * 100);
+                    html += `<span class="tag" onclick="addTagToFinal('${tag.label}', ${index})" style="cursor: pointer; margin-right: 5px;">
+                        ${tag.label} <span class="confidence confidence-${confidence >= 80 ? 'high' : confidence >= 60 ? 'medium' : 'low'}">${confidence}%</span>
+                    </span>`;
+                });
+                html += '</div>';
+                html += '<div style="font-size: 12px; color: #6c757d;">태그를 클릭하면 확정된 태그로 추가됩니다.</div>';
+                
+                resultDiv.innerHTML = html;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 태깅 오류: ${error.message}</div>`;
+            }
+        }
+
+        function addTagToFinal(tagLabel, index) {
+            if (!finalTagsList.includes(tagLabel)) {
+                finalTagsList.push(tagLabel);
+                updateFinalTagsDisplay();
+            }
+        }
+
+        function updateFinalTagsDisplay() {
+            const finalTagsDiv = document.getElementById('finalTags');
+            if (finalTagsList.length === 0) {
+                finalTagsDiv.innerHTML = '<div style="text-align: center; padding: 20px; color: #6c757d;">확정된 태그가 없습니다.</div>';
+                return;
+            }
+            
+            let html = '<div style="margin: 15px 0;">';
+            finalTagsList.forEach((tag, index) => {
+                html += `<span class="tag removable" onclick="removeTagFromFinal(${index})">${tag}</span>`;
+            });
+            html += '</div>';
+            
+            finalTagsDiv.innerHTML = html;
+        }
+
+        function removeTagFromFinal(index) {
+            finalTagsList.splice(index, 1);
+            updateFinalTagsDisplay();
+        }
+
+        function handleTagKeyPress(event) {
+            if (event.key === 'Enter') {
+                const input = event.target;
+                const tagValue = input.value.trim();
+                if (tagValue && !finalTagsList.includes(tagValue)) {
+                    finalTagsList.push(tagValue);
+                    updateFinalTagsDisplay();
+                    input.value = '';
+                }
+            }
+        }
+
+        // Chat functions
+        function handleChatKeyPress(event, context = 'extraction') {
+            if (event.key === 'Enter') {
+                sendChatMessage(context);
+            }
+        }
+
+        async function sendChatMessage(context = 'extraction') {
+            const inputId = context === 'extraction' ? 'chatInput' : `chatInput${context.charAt(0).toUpperCase() + context.slice(1)}`;
+            const messagesId = context === 'extraction' ? 'chatMessages' : `chatMessages${context.charAt(0).toUpperCase() + context.slice(1)}`;
+            
+            const input = document.getElementById(inputId);
+            const messagesContainer = document.getElementById(messagesId);
+            
+            const message = input.value.trim();
+            if (!message) return;
+            
+            // Add user message
+            const userMessageHtml = `
+                <div class="chat-message user">
+                    <div class="message-bubble user">${message}</div>
+                </div>
+            `;
+            messagesContainer.insertAdjacentHTML('beforeend', userMessageHtml);
+            
+            // Add loading indicator
+            const loadingHtml = `
+                <div class="chat-message assistant" id="loadingMessage">
+                    <div class="message-bubble assistant">
+                        <span class="spinner"></span> 답변을 생성하는 중...
+                    </div>
+                </div>
+            `;
+            messagesContainer.insertAdjacentHTML('beforeend', loadingHtml);
+            
+            input.value = '';
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            
+            try {
+                // Mock AI response based on question
+                let aiResponse;
+                if (message.includes('요약') || message.includes('summary')) {
+                    aiResponse = '이 문서는 제79회 후기 학위수여식 학위복 대여에 관한 안내문입니다. 대여 기간은 2025년 8월 14일부터 29일까지이며, 39동 1층 학위복 창고에서 진행됩니다.';
+                } else if (message.includes('날짜') || message.includes('언제')) {
+                    aiResponse = '학위수여식은 8월 28일에 진행되며, 학위복 대여는 8월 14일부터 29일까지 가능합니다. 운영시간은 10:00~17:00입니다.';
+                } else if (message.includes('위치') || message.includes('어디')) {
+                    aiResponse = '학위복 대여 및 반납 장소는 39동 1층 학위복 창고입니다.';
+                } else if (message.includes('연락처') || message.includes('문의')) {
+                    aiResponse = '문의사항은 탁애란(02-880-2277, subin219@snu.ac.kr)에게 연락하시기 바랍니다.';
+                } else {
+                    aiResponse = `"${message}"에 대한 답변을 문서에서 찾아보겠습니다. 이 문서는 서울대학교 공과대학 제79회 후기 학위수여식 학위복 대여에 관한 안내문으로, 대여 기간, 장소, 운영시간 등의 정보를 포함하고 있습니다. 더 구체적인 질문을 해주시면 정확한 답변을 제공할 수 있습니다.`;
+                }
+                
+                // Remove loading message
+                document.getElementById('loadingMessage').remove();
+                
+                // Add AI response
+                const aiMessageHtml = `
+                    <div class="chat-message assistant">
+                        <div class="message-bubble assistant">${aiResponse}</div>
+                    </div>
+                `;
+                messagesContainer.insertAdjacentHTML('beforeend', aiMessageHtml);
+                
+            } catch (error) {
+                document.getElementById('loadingMessage').remove();
+                const errorMessageHtml = `
+                    <div class="chat-message assistant">
+                        <div class="message-bubble assistant">죄송합니다. 답변 생성 중 오류가 발생했습니다: ${error.message}</div>
+                    </div>
+                `;
+                messagesContainer.insertAdjacentHTML('beforeend', errorMessageHtml);
+            }
+            
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Utility functions
+        function showMessage(message, type = 'info') {
+            // Show message in appropriate result areas
+            const resultAreas = [
+                'extractionListResult',
+                'summarizationListResult', 
+                'taggingListResult'
+            ];
+            
+            resultAreas.forEach(areaId => {
+                const area = document.getElementById(areaId);
+                if (area) {
+                    area.innerHTML = `<div class="${type}">${message}</div>`;
+                }
+            });
+        }
+
+        // Action button functions
+        function startExtraction() { testExtraction(); }
+        function reExtract() { testExtraction(); }
+        function confirmResults() { showMessage('✅ 추출 결과가 확정되었습니다.', 'success'); }
+
+        function startSummarization() { testSummarization(); }
+        function reSummarize() { testSummarization(); }
+        function confirmSummary() { showMessage('✅ 요약 결과가 확정되었습니다.', 'success'); }
+        function saveSummaryResults() { showMessage('💾 요약이 저장되었습니다.', 'success'); }
+        function exportSummary() { showMessage('📄 요약이 내보내기되었습니다.', 'success'); }
+
+        function startTagging() { testTagging(); }
+        function reTag() { testTagging(); }
+        function confirmTags() { 
+            if (finalTagsList.length > 0) {
+                showMessage(`✅ ${finalTagsList.length}개의 태그가 확정되었습니다.`, 'success'); 
+            } else {
+                showMessage('⚠️ 확정할 태그를 선택해주세요.', 'error');
+            }
+        }
+
+        function batchExtraction() {
+            if (selectedDocuments.length === 0) {
+                showMessage('⚠️ 처리할 문서를 선택해주세요.', 'error');
+                return;
+            }
+            showMessage(`📦 ${selectedDocuments.length}개 문서 일괄 추출을 시작합니다.`, 'success');
+        }
+
+        function batchSummarization() {
+            if (selectedDocuments.length === 0) {
+                showMessage('⚠️ 처리할 문서를 선택해주세요.', 'error');
+                return;
+            }
+            showMessage(`📦 ${selectedDocuments.length}개 문서 일괄 요약을 시작합니다.`, 'success');
+        }
+
+        function batchTagging() {
+            if (selectedDocuments.length === 0) {
+                showMessage('⚠️ 처리할 문서를 선택해주세요.', 'error');
+                return;
+            }
+            showMessage(`📦 ${selectedDocuments.length}개 문서 일괄 태깅을 시작합니다.`, 'success');
+        }
+
+        // Schema and job functions
+        async function loadSchemas() {
+            try {
+                const result = await apiCall('/api/schemas/');
+                showMessage(`📋 ${result.schemas.length}개의 스키마를 불러왔습니다.`, 'success');
+            } catch (error) {
+                showMessage(`❌ 스키마 로딩 오류: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkJobs() {
+            try {
+                const result = await apiCall('/api/ai/jobs');
+                showMessage(`📈 총 ${result.total}개의 작업 이력을 확인했습니다.`, 'success');
+            } catch (error) {
+                showMessage(`❌ 작업 이력 오류: ${error.message}`, 'error');
+            }
+        }
+
+        function loadSummaryHistory() {
+            showMessage('📋 요약 이력을 불러왔습니다.', 'success');
+        }
+
+        function loadTagHistory() {
+            showMessage('📋 태그 이력을 불러왔습니다.', 'success');
+        }
+
+        // Field editing functions (for extraction)
+        function updateFieldValue(index, value) {
+            // In a real implementation, this would update the data structure
+            console.log(`Field ${index} updated to: ${value}`);
+        }
+
+        function deleteField(index) {
+            // In a real implementation, this would remove the field
+            showMessage(`필드가 삭제되었습니다.`, 'success');
+        }
+
+        function addNewField() {
+            showMessage('새 필드 추가 기능은 개발 중입니다.', 'info');
+        }
+
+        function saveExtractionResults() {
+            showMessage('💾 추출 결과가 저장되었습니다.', 'success');
+        }
+
+        // Check backend status on page load
+        window.onload = async function() {
+            try {
+                await fetch(API_BASE + '/healthz');
+                document.getElementById('backend-status').className = 'status-indicator status-online';
+                document.getElementById('status-text').innerHTML = '<span id="backend-status" class="status-indicator status-online"></span>백엔드 서버 연결됨 (localhost:8000) - 모든 기능 사용 가능';
+            } catch {
+                document.getElementById('backend-status').className = 'status-indicator status-offline';
+                document.getElementById('status-text').innerHTML = '<span id="backend-status" class="status-indicator status-offline"></span>백엔드 서버 연결 실패 - python -m uvicorn main:app --reload --port 8000 을 실행하세요';
+            }
+            
+            // Initialize document list
+            updateDocumentList();
+        };
+    </script>
+</body>
+</html>
