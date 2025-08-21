@@ -1,6 +1,9 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Save, X, RotateCcw, Edit3 } from 'lucide-react'
 
 interface SummarizationResult {
   file_id: string
@@ -15,13 +18,18 @@ interface SummarizationResultsDisplayProps {
   result: SummarizationResult
   length: string
   style: string
+  onSummaryChange?: (newSummary: string) => void
 }
 
 export function SummarizationResultsDisplay({ 
   result, 
   length, 
-  style 
+  style,
+  onSummaryChange
 }: SummarizationResultsDisplayProps) {
+  const [editableSummary, setEditableSummary] = useState(result.summary)
+  const [isEditing, setIsEditing] = useState(false)
+  const [hasChanges, setHasChanges] = useState(false)
   const getLengthLabel = (length: string) => {
     switch (length) {
       case 's': return 'Short'
@@ -51,12 +59,84 @@ export function SummarizationResultsDisplay({
     return `${Math.round(confidence * 100)}%`
   }
 
+  const handleSummaryChange = (newSummary: string) => {
+    setEditableSummary(newSummary)
+    setHasChanges(newSummary !== result.summary)
+    onSummaryChange?.(newSummary)
+  }
+
+  const startEditing = () => {
+    setIsEditing(true)
+  }
+
+  const saveChanges = () => {
+    setIsEditing(false)
+    setHasChanges(false)
+    console.log('Saved summary:', editableSummary)
+  }
+
+  const cancelEditing = () => {
+    setEditableSummary(result.summary)
+    setIsEditing(false)
+    setHasChanges(false)
+    onSummaryChange?.(result.summary)
+  }
+
+  const resetToOriginal = () => {
+    setEditableSummary(result.summary)
+    setHasChanges(false)
+    onSummaryChange?.(result.summary)
+  }
+
   return (
     <div className="space-y-4">
-      {/* Header Info */}
+      {/* Header Info with Edit Controls */}
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Summary Results</h3>
         <div className="flex items-center space-x-4">
+          {/* Edit Controls */}
+          <div className="flex items-center space-x-2">
+            {!isEditing ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={startEditing}
+              >
+                <Edit3 className="h-4 w-4 mr-1" />
+                Edit Summary
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={cancelEditing}
+                >
+                  <X className="h-4 w-4 mr-1" />
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={saveChanges}
+                >
+                  <Save className="h-4 w-4 mr-1" />
+                  Save
+                </Button>
+              </>
+            )}
+            
+            {hasChanges && !isEditing && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={resetToOriginal}
+              >
+                <RotateCcw className="h-4 w-4 mr-1" />
+                Reset
+              </Button>
+            )}
+          </div>
+
           {/* Summary Options */}
           <div className="flex items-center space-x-2">
             <Badge variant="outline">
@@ -82,25 +162,40 @@ export function SummarizationResultsDisplay({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base font-medium">Generated Summary</CardTitle>
+            <CardTitle className="text-base font-medium">
+              Generated Summary {hasChanges && <span className="text-orange-500">(modified)</span>}
+            </CardTitle>
             <Badge variant={getConfidenceColor(result.confidence)}>
               {formatConfidence(result.confidence)} confidence
             </Badge>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="prose max-w-none">
-            <p className="text-sm leading-relaxed whitespace-pre-wrap">
-              {result.summary}
-            </p>
-          </div>
+          {isEditing ? (
+            <Textarea
+              value={editableSummary}
+              onChange={(e) => handleSummaryChange(e.target.value)}
+              className="min-h-[120px] text-sm leading-relaxed"
+              placeholder="Edit your summary here..."
+            />
+          ) : (
+            <div 
+              className="prose max-w-none cursor-pointer hover:bg-muted/30 p-2 rounded transition-colors"
+              onClick={startEditing}
+            >
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                {editableSummary}
+              </p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {/* Summary Stats */}
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {result.summary.split(' ').length} words • {result.summary.split('\n').length} paragraphs
+          {editableSummary.split(' ').length} words • {editableSummary.split('\n').length} paragraphs
+          {hasChanges && ' (edited)'}
         </span>
         <span>
           Confidence: {formatConfidence(result.confidence)}
