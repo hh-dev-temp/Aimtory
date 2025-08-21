@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Table,
   TableBody,
@@ -8,6 +8,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Trash2, Plus, Save, X, RotateCcw } from 'lucide-react'
 
 interface ExtractionField {
   key: string
@@ -28,9 +31,13 @@ interface ExtractionResult {
 
 interface ExtractionResultsTableProps {
   result: ExtractionResult
+  onFieldsChange?: (fields: ExtractionField[]) => void
 }
 
-export function ExtractionResultsTable({ result }: ExtractionResultsTableProps) {
+export function ExtractionResultsTable({ result, onFieldsChange }: ExtractionResultsTableProps) {
+  const [editableFields, setEditableFields] = useState<ExtractionField[]>(result.fields || [])
+  const [editingCell, setEditingCell] = useState<{ index: number; field: 'key' | 'value' } | null>(null)
+  const [hasChanges, setHasChanges] = useState(false)
   const getConfidenceColor = (confidence?: number) => {
     if (!confidence) return 'secondary'
     if (confidence >= 0.8) return 'default' // green-ish
@@ -43,17 +50,93 @@ export function ExtractionResultsTable({ result }: ExtractionResultsTableProps) 
     return `${Math.round(confidence * 100)}%`
   }
 
+  const updateField = (index: number, field: 'key' | 'value', newValue: string) => {
+    const updatedFields = [...editableFields]
+    updatedFields[index] = { ...updatedFields[index], [field]: newValue }
+    setEditableFields(updatedFields)
+    setHasChanges(true)
+    onFieldsChange?.(updatedFields)
+  }
+
+  const addNewField = () => {
+    const newField: ExtractionField = {
+      key: 'new_field',
+      value: '',
+      confidence: 0.5
+    }
+    const updatedFields = [...editableFields, newField]
+    setEditableFields(updatedFields)
+    setHasChanges(true)
+    onFieldsChange?.(updatedFields)
+  }
+
+  const deleteField = (index: number) => {
+    const updatedFields = editableFields.filter((_, i) => i !== index)
+    setEditableFields(updatedFields)
+    setHasChanges(true)
+    onFieldsChange?.(updatedFields)
+  }
+
+  const resetFields = () => {
+    setEditableFields(result.fields || [])
+    setHasChanges(false)
+    setEditingCell(null)
+    onFieldsChange?.(result.fields || [])
+  }
+
+  const saveChanges = () => {
+    setHasChanges(false)
+    setEditingCell(null)
+    // In a real app, this would save to backend
+    console.log('Saved changes:', editableFields)
+  }
+
   return (
     <div className="space-y-4">
-      {/* Header Info */}
+      {/* Header Info with Actions */}
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Extraction Results</h3>
-        <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-          <span>Provider: {result.provider}</span>
-          <span>•</span>
-          <span>Model: {result.model}</span>
-          <span>•</span>
-          <span>Time: {result.elapsed_ms}ms</span>
+        <div className="flex items-center space-x-4">
+          {/* Action Buttons */}
+          <div className="flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={addNewField}
+            >
+              <Plus className="h-4 w-4 mr-1" />
+              Add Field
+            </Button>
+            
+            {hasChanges && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={resetFields}
+                >
+                  <RotateCcw className="h-4 w-4 mr-1" />
+                  Reset
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={saveChanges}
+                >
+                  <Save className="h-4 w-4 mr-1" />
+                  Save Changes
+                </Button>
+              </>
+            )}
+          </div>
+          
+          {/* Provider Info */}
+          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+            <span>Provider: {result.provider}</span>
+            <span>•</span>
+            <span>Model: {result.model}</span>
+            <span>•</span>
+            <span>Time: {result.elapsed_ms}ms</span>
+          </div>
         </div>
       </div>
 
@@ -66,33 +149,87 @@ export function ExtractionResultsTable({ result }: ExtractionResultsTableProps) 
               <TableHead>Extracted Value</TableHead>
               <TableHead className="w-[120px]">Confidence</TableHead>
               <TableHead className="w-[100px]">Page</TableHead>
+              <TableHead className="w-[80px]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {result.fields && result.fields.length > 0 ? (
-              result.fields.map((field, index) => (
+            {editableFields && editableFields.length > 0 ? (
+              editableFields.map((field, index) => (
                 <TableRow key={`${field.key}-${index}`}>
-                  <TableCell className="font-medium">
-                    {field.key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  {/* Editable Field Name */}
+                  <TableCell 
+                    className="font-medium cursor-pointer hover:bg-muted/50"
+                    onClick={() => setEditingCell({ index, field: 'key' })}
+                  >
+                    {editingCell?.index === index && editingCell?.field === 'key' ? (
+                      <Input
+                        value={field.key}
+                        onChange={(e) => updateField(index, 'key', e.target.value)}
+                        onBlur={() => setEditingCell(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') setEditingCell(null)
+                          if (e.key === 'Escape') setEditingCell(null)
+                        }}
+                        autoFocus
+                        className="h-8"
+                      />
+                    ) : (
+                      field.key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+                    )}
                   </TableCell>
-                  <TableCell>
-                    <div className="max-w-md">
-                      {field.value || 'No value extracted'}
-                    </div>
+                  
+                  {/* Editable Value */}
+                  <TableCell 
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => setEditingCell({ index, field: 'value' })}
+                  >
+                    {editingCell?.index === index && editingCell?.field === 'value' ? (
+                      <Input
+                        value={field.value}
+                        onChange={(e) => updateField(index, 'value', e.target.value)}
+                        onBlur={() => setEditingCell(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') setEditingCell(null)
+                          if (e.key === 'Escape') setEditingCell(null)
+                        }}
+                        autoFocus
+                        className="h-8"
+                      />
+                    ) : (
+                      <div className="max-w-md">
+                        {field.value || 'No value extracted'}
+                      </div>
+                    )}
                   </TableCell>
+                  
+                  {/* Confidence (read-only) */}
                   <TableCell>
                     <Badge variant={getConfidenceColor(field.confidence)}>
                       {formatConfidence(field.confidence)}
                     </Badge>
                   </TableCell>
+                  
+                  {/* Page (read-only) */}
                   <TableCell>
                     {field.page ? `Page ${field.page}` : '-'}
+                  </TableCell>
+                  
+                  {/* Delete Button */}
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => deleteField(index)}
+                      className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
+                <TableCell colSpan={5} className="text-center text-muted-foreground">
                   No fields extracted
                 </TableCell>
               </TableRow>
@@ -103,11 +240,11 @@ export function ExtractionResultsTable({ result }: ExtractionResultsTableProps) 
 
       {/* Summary Stats */}
       <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>{result.fields?.length || 0} fields extracted</span>
+        <span>{editableFields?.length || 0} fields {hasChanges ? '(modified)' : ''}</span>
         <span>
           Avg Confidence: {
-            result.fields?.length > 0 
-              ? `${Math.round((result.fields.reduce((sum, f) => sum + (f.confidence || 0), 0) / result.fields.length) * 100)}%`
+            editableFields?.length > 0 
+              ? `${Math.round((editableFields.reduce((sum, f) => sum + (f.confidence || 0), 0) / editableFields.length) * 100)}%`
               : 'N/A'
           }
         </span>
