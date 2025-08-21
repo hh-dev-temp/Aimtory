@@ -193,7 +193,13 @@ async def send_message(session_id: str, request: SendMessageRequest):
             document = document_repo.get_by_id_mock(session.document_id)
         
         if not document:
+            print(f"Document not found: {session.document_id}")
+            print(f"Mock documents available: {[d.document_id for d in document_repo._mock_documents]}")
             raise HTTPException(status_code=404, detail="Document not found")
+        
+        print(f"[CHAT DEBUG] Found document: {document.document_id}, file_path: {document.file_path}")
+        print(f"[CHAT DEBUG] Question: {request.message}")
+        print(f"[CHAT DEBUG] Storage path: {document.file_path}")
         
         now = datetime.utcnow()
         

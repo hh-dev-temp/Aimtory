@@ -13,7 +13,9 @@ from app.api.ai import router as ai_router
 from app.api.documents import router as documents_router
 from app.api.schemas import router as schemas_router
 from app.api.chat import router as chat_router
+from app.api.api_keys import router as api_keys_router
 from app.database.connection import db_manager
+from app.middleware.api_auth import OptionalAPIKeyMiddleware
 
 app = FastAPI(
     title="Aimtory Document AI API",
@@ -41,6 +43,9 @@ async def shutdown_event():
     db_manager.disconnect()
     print("Aimtory Document AI API shutdown complete")
 
+# Add API Key middleware (optional for now - for development)
+app.add_middleware(OptionalAPIKeyMiddleware)
+
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
@@ -51,6 +56,7 @@ app.add_middleware(
 )
 
 # Include routers
+app.include_router(api_keys_router, prefix="/api/api-keys", tags=["API Keys"])
 app.include_router(ai_router, prefix="/api/ai", tags=["AI"])
 app.include_router(documents_router, prefix="/api/documents", tags=["Documents"])
 app.include_router(schemas_router, prefix="/api/schemas", tags=["Schemas"])

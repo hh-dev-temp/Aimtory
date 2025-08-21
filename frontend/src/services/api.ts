@@ -131,3 +131,65 @@ export const deleteDocument = async (documentId: string) => {
   const response = await api.delete(`/api/documents/${documentId}`)
   return response.data
 }
+
+// Chat API functions
+export interface ChatMessage {
+  message_id: string
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: string
+  confidence?: number
+  provider?: string
+}
+
+export interface ChatSession {
+  session_id: string
+  document_id: string
+  title: string
+  created_at: string
+  last_message_at: string
+  message_count: number
+}
+
+export interface ChatSessionListResponse {
+  sessions: ChatSession[]
+  total: number
+}
+
+export interface SendMessageResponse {
+  message_id: string
+  user_message: ChatMessage
+  assistant_message: ChatMessage
+  session_id: string
+}
+
+export const getChatSessions = async (documentId?: string): Promise<ChatSessionListResponse> => {
+  const params = documentId ? { document_id: documentId } : {}
+  const response = await api.get('/api/chat/sessions', { params })
+  return response.data
+}
+
+export const createChatSession = async (documentId: string): Promise<ChatSession> => {
+  const response = await api.post('/api/chat/sessions', { 
+    document_id: documentId,
+    user_id: 'anonymous_user'  // Temporary fix for missing user_id requirement
+  })
+  return response.data
+}
+
+export const getChatSession = async (sessionId: string): Promise<ChatSession> => {
+  const response = await api.get(`/api/chat/sessions/${sessionId}`)
+  return response.data
+}
+
+export const sendChatMessage = async (sessionId: string, message: string): Promise<SendMessageResponse> => {
+  const response = await api.post(`/api/chat/sessions/${sessionId}/messages`, { 
+    message: message 
+  })
+  return response.data
+}
+
+export const deleteChatSession = async (sessionId: string) => {
+  const response = await api.delete(`/api/chat/sessions/${sessionId}`)
+  return response.data
+}

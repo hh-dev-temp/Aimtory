@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { DocumentViewer } from './DocumentViewer'
+import { DocumentChat } from './DocumentChat'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { FileText, MessageCircle } from 'lucide-react'
+import type { DocumentInfo } from '@/services/api'
 
 interface DetailViewProps {
   leftPanel: ReactNode
@@ -75,6 +80,63 @@ export function DocumentPreviewPanel({ file, fileName, filePath, fileSize, uploa
         uploadPath={uploadPath}
         className="h-full"
       />
+    </DetailViewPanel>
+  )
+}
+
+interface DocumentTabbedPanelProps {
+  file?: File | null
+  fileName?: string
+  fileSize?: number
+  uploadPath?: string
+  document?: DocumentInfo
+}
+
+export function DocumentTabbedPanel({ file, fileName, fileSize, uploadPath, document }: DocumentTabbedPanelProps) {
+  const [activeTab, setActiveTab] = useState<'preview' | 'chat'>('preview')
+
+  return (
+    <DetailViewPanel>
+      {/* Tab Headers */}
+      <div className="flex border-b mb-4">
+        <Button
+          variant={activeTab === 'preview' ? 'default' : 'ghost'}
+          size="sm"
+          onClick={() => setActiveTab('preview')}
+          className="flex items-center gap-2 rounded-b-none"
+        >
+          <FileText className="h-4 w-4" />
+          문서 미리보기
+        </Button>
+        <Button
+          variant={activeTab === 'chat' ? 'default' : 'ghost'}
+          size="sm"
+          onClick={() => setActiveTab('chat')}
+          className="flex items-center gap-2 rounded-b-none"
+          disabled={!document}
+        >
+          <MessageCircle className="h-4 w-4" />
+          Q&A 채팅
+        </Button>
+      </div>
+
+      {/* Tab Content */}
+      <div className="flex-1 min-h-0">
+        {activeTab === 'preview' ? (
+          <div className="h-full">
+            <div className="text-sm text-gray-600 mb-3">
+              {fileName ? `${fileName} ${fileSize ? `(${(fileSize / (1024 * 1024)).toFixed(2)} MB)` : ''}` : '업로드된 문서를 여기서 미리 볼 수 있습니다'}
+            </div>
+            <DocumentViewer 
+              file={file || null}
+              uploadPath={uploadPath}
+              className="h-full"
+            />
+          </div>
+        ) : (
+          document && <DocumentChat document={document} className="h-full" />
+        )}
+      </div>
     </DetailViewPanel>
   )
 }

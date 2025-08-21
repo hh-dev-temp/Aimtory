@@ -6,7 +6,7 @@ import { FileUpload } from '@/components/ui/file-upload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { DetailView, DetailViewPanel, DocumentPreviewPanel } from '@/components/DetailView'
+import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
 import { uploadDocument, summarizeDocument, checkHealth, getDocument } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
@@ -62,6 +62,7 @@ export function SummarizationPage() {
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
     setResult(null) // Clear previous results
+    setDocument(null) // Clear old document so we use the new uploaded one
     console.log('File selected:', file.name)
   }
 
@@ -103,6 +104,21 @@ export function SummarizationPage() {
       })
       setResult(apiResponse)
       console.log('Processing complete:', apiResponse)
+
+      // Set document object so chat tab becomes enabled
+      const documentObj = {
+        document_id: fileId,
+        filename: selectedFile.name,
+        file_size: selectedFile.size,
+        upload_date: new Date().toISOString(),
+        status: 'SUMMARIZED',
+        extraction_status: 'NOT_STARTED',
+        summary_status: 'COMPLETED',
+        tagging_status: 'NOT_STARTED',
+        confidence_avg: apiResponse.result?.confidence,
+        tags_preview: []
+      }
+      setDocument(documentObj)
 
     } catch (error) {
       console.error('Processing failed:', error)
@@ -294,11 +310,12 @@ export function SummarizationPage() {
 
   // Right Panel - Document Preview
   const rightPanel = (
-    <DocumentPreviewPanel
+    <DocumentTabbedPanel
       file={selectedFile}
       fileName={selectedFile?.name || document?.filename}
       fileSize={selectedFile?.size || document?.file_size}
       uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
+      document={document}
     />
   )
 

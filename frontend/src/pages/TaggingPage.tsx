@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FileUpload } from '@/components/ui/file-upload'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { DetailView, DetailViewPanel, DocumentPreviewPanel } from '@/components/DetailView'
+import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { TaggingResultsDisplay } from '@/components/TaggingResultsDisplay'
 import { uploadDocument, tagDocument, checkHealth, getDocument } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
@@ -56,6 +56,7 @@ export function TaggingPage() {
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
     setResult(null) // Clear previous results
+    setDocument(null) // Clear old document so we use the new uploaded one
     console.log('File selected:', file.name)
   }
 
@@ -92,6 +93,21 @@ export function TaggingPage() {
       const apiResponse = await tagDocument(baseRequest)
       setResult(apiResponse)
       console.log('Processing complete:', apiResponse)
+
+      // Set document object so chat tab becomes enabled
+      const documentObj = {
+        document_id: fileId,
+        filename: selectedFile.name,
+        file_size: selectedFile.size,
+        upload_date: new Date().toISOString(),
+        status: 'TAGGED',
+        extraction_status: 'NOT_STARTED',
+        summary_status: 'NOT_STARTED',
+        tagging_status: 'COMPLETED',
+        confidence_avg: undefined,
+        tags_preview: apiResponse.result?.tags?.slice(0, 2).map(t => t.label) || []
+      }
+      setDocument(documentObj)
 
     } catch (error) {
       console.error('Processing failed:', error)
@@ -234,13 +250,14 @@ export function TaggingPage() {
     </DetailViewPanel>
   )
 
-  // Right Panel - Document Preview
+  // Right Panel - Document Preview & Chat
   const rightPanel = (
-    <DocumentPreviewPanel
+    <DocumentTabbedPanel
       file={selectedFile}
       fileName={selectedFile?.name || document?.filename}
       fileSize={selectedFile?.size || document?.file_size}
       uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
+      document={document}
     />
   )
 

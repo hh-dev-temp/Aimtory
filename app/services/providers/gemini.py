@@ -162,16 +162,22 @@ class GeminiProvider:
         start_time = time.time()
         
         try:
-            # Load PDF file
-            file_bytes = self._load_file_from_storage(storage)
+            # Simple direct file upload - same as extract method that works
+            print(f"[GEMINI DEBUG] Summarize - Uploading file: {storage.path_or_key}")
+            # Check if file exists and get basic info
+            import os
+            if os.path.exists(storage.path_or_key):
+                file_size = os.path.getsize(storage.path_or_key)
+                print(f"[GEMINI DEBUG] File exists, size: {file_size} bytes")
+            else:
+                print(f"[GEMINI DEBUG] File does not exist!")
+                
+            uploaded_file = genai.upload_file(storage.path_or_key)
+            print(f"[GEMINI DEBUG] Summarize - File uploaded successfully: {uploaded_file.name}")
+            print(f"[GEMINI DEBUG] Summarize - Custom style: {custom_style[:100] if custom_style else None}")
             
-            # Upload file to Gemini (using BytesIO for file-like object)
-            from io import BytesIO
-            file_obj = BytesIO(file_bytes)
-            uploaded_file = genai.upload_file(
-                file_obj,
-                mime_type="application/pdf"
-            )
+            # Add unique identifier to prevent caching issues
+            prompt_with_id = f"Document ID: {metadata.get('file_id', 'unknown') if metadata else 'unknown'}\n\n{custom_style or prompt}"
             
             # Create summary prompt based on length and style matching client specs
             length_instructions = {
@@ -187,7 +193,7 @@ class GeminiProvider:
                 "Custom": custom_style or "natural and balanced tone"
             }
             
-            prompt = f"""
+            base_prompt = f"""
             Please create a summary of this document.
             
             Length: {length_instructions.get(length, length_instructions["m"])}
@@ -196,6 +202,8 @@ class GeminiProvider:
             Respond in Korean language.
             Return only the summary text, no additional formatting or explanations.
             """
+            
+            prompt = prompt_with_id if custom_style else f"Document ID: {metadata.get('file_id', 'unknown') if metadata else 'unknown'}\n\n{base_prompt}"
             
             # Generate response
             response = self.model.generate_content([uploaded_file, prompt])
@@ -240,16 +248,8 @@ class GeminiProvider:
         start_time = time.time()
         
         try:
-            # Load PDF file
-            file_bytes = self._load_file_from_storage(storage)
-            
-            # Upload file to Gemini (using BytesIO for file-like object)
-            from io import BytesIO
-            file_obj = BytesIO(file_bytes)
-            uploaded_file = genai.upload_file(
-                file_obj,
-                mime_type="application/pdf"
-            )
+            # Simple direct file upload - same as extract method that works
+            uploaded_file = genai.upload_file(storage.path_or_key)
             
             # Create tagging prompt
             if taxonomy:

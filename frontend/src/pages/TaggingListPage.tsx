@@ -12,7 +12,9 @@ export function TaggingListPage() {
       console.log('Uploading file:', file.name)
       const response = await uploadDocument(file)
       console.log('Upload successful:', response)
-      // TODO: Refresh document list
+      
+      // Navigate to detail view to process the uploaded document
+      navigate(`/tag/detail/${response.document_id}`)
     } catch (error) {
       console.error('Upload failed:', error)
       alert(`업로드 실패: ${error}`)
