@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { FileUpload } from '@/components/ui/file-upload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
 import { uploadDocument, extractDocument, summarizeDocument, tagDocument, checkHealth } from '@/services/api'
 
 function App() {
@@ -172,9 +173,13 @@ function App() {
           <div className="mt-8">
             <h2 className="text-2xl font-semibold mb-4">Results</h2>
             <div className="border rounded-lg p-4 bg-card">
-              <pre className="text-sm bg-muted p-4 rounded overflow-auto">
-                {JSON.stringify(result, null, 2)}
-              </pre>
+              {action === 'extract' && result.result ? (
+                <ExtractionResultsTable result={result.result} />
+              ) : (
+                <pre className="text-sm bg-muted p-4 rounded overflow-auto">
+                  {JSON.stringify(result, null, 2)}
+                </pre>
+              )}
             </div>
           </div>
         )}
