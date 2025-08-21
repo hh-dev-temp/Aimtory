@@ -88,3 +88,46 @@ export const checkHealth = async () => {
   const response = await api.get('/healthz')
   return response.data
 }
+
+// Document management API functions
+export interface DocumentInfo {
+  document_id: string
+  filename: string
+  file_size: number
+  upload_date: string
+  status: string
+  extraction_status?: string
+  summary_status?: string
+  tagging_status?: string
+  confidence_avg?: number
+  tags_preview: string[]
+}
+
+export interface DocumentListResponse {
+  documents: DocumentInfo[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export const getDocuments = async (params?: {
+  status?: string
+  filename?: string
+  confidence_gte?: number
+  date_from?: string
+  page?: number
+  page_size?: number
+}): Promise<DocumentListResponse> => {
+  const response = await api.get('/api/documents/', { params })
+  return response.data
+}
+
+export const getDocument = async (documentId: string): Promise<DocumentInfo> => {
+  const response = await api.get(`/api/documents/${documentId}`)
+  return response.data
+}
+
+export const deleteDocument = async (documentId: string) => {
+  const response = await api.delete(`/api/documents/${documentId}`)
+  return response.data
+}

@@ -2,19 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DocumentListView } from '@/components/DocumentListView'
 import { uploadDocument } from '@/services/api'
-
-interface Document {
-  id: string
-  filename: string
-  status: 'completed' | 'processing' | 'pending' | 'failed'
-  confidence?: number
-  uploadDate: string
-  fileSize: number
-  tags?: string[]
-  extractStatus?: 'completed' | 'processing' | 'pending'
-  summarizeStatus?: 'completed' | 'processing' | 'pending'
-  tagStatus?: 'completed' | 'processing' | 'pending'
-}
+import type { DocumentInfo } from '@/services/api'
 
 export function SummarizationListPage() {
   const navigate = useNavigate()
@@ -31,17 +19,17 @@ export function SummarizationListPage() {
     }
   }
 
-  const handleDocumentSelect = (document: Document) => {
+  const handleDocumentSelect = (document: DocumentInfo) => {
     // Navigate to detail view
-    navigate(`/summarize/detail/${document.id}`)
+    navigate(`/summarize/detail/${document.document_id}`)
   }
 
-  const handleSingleOperation = (document: Document) => {
+  const handleSingleOperation = (document: DocumentInfo) => {
     // Navigate to detail view and start summarization
-    navigate(`/summarize/detail/${document.id}?start=true`)
+    navigate(`/summarize/detail/${document.document_id}?start=true`)
   }
 
-  const handleBatchOperation = async (documents: Document[]) => {
+  const handleBatchOperation = async (documents: DocumentInfo[]) => {
     const confirmed = window.confirm(
       `선택된 ${documents.length}개 문서를 요약하시겠습니까?`
     )

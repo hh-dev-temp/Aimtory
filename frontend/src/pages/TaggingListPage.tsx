@@ -2,19 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DocumentListView } from '@/components/DocumentListView'
 import { uploadDocument } from '@/services/api'
-
-interface Document {
-  id: string
-  filename: string
-  status: 'completed' | 'processing' | 'pending' | 'failed'
-  confidence?: number
-  uploadDate: string
-  fileSize: number
-  tags?: string[]
-  extractStatus?: 'completed' | 'processing' | 'pending'
-  summarizeStatus?: 'completed' | 'processing' | 'pending'
-  tagStatus?: 'completed' | 'processing' | 'pending'
-}
+import type { DocumentInfo } from '@/services/api'
 
 export function TaggingListPage() {
   const navigate = useNavigate()
@@ -31,17 +19,17 @@ export function TaggingListPage() {
     }
   }
 
-  const handleDocumentSelect = (document: Document) => {
+  const handleDocumentSelect = (document: DocumentInfo) => {
     // Navigate to detail view
-    navigate(`/tag/detail/${document.id}`)
+    navigate(`/tag/detail/${document.document_id}`)
   }
 
-  const handleSingleOperation = (document: Document) => {
+  const handleSingleOperation = (document: DocumentInfo) => {
     // Navigate to detail view and start tagging
-    navigate(`/tag/detail/${document.id}?start=true`)
+    navigate(`/tag/detail/${document.document_id}?start=true`)
   }
 
-  const handleBatchOperation = async (documents: Document[]) => {
+  const handleBatchOperation = async (documents: DocumentInfo[]) => {
     const confirmed = window.confirm(
       `선택된 ${documents.length}개 문서의 태그를 생성하시겠습니까?`
     )

@@ -2,19 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DocumentListView } from '@/components/DocumentListView'
 import { uploadDocument } from '@/services/api'
-
-interface Document {
-  id: string
-  filename: string
-  status: 'completed' | 'processing' | 'pending' | 'failed'
-  confidence?: number
-  uploadDate: string
-  fileSize: number
-  tags?: string[]
-  extractStatus?: 'completed' | 'processing' | 'pending'
-  summarizeStatus?: 'completed' | 'processing' | 'pending'
-  tagStatus?: 'completed' | 'processing' | 'pending'
-}
+import type { DocumentInfo } from '@/services/api'
 
 export function ExtractionListPage() {
   const navigate = useNavigate()
@@ -31,17 +19,17 @@ export function ExtractionListPage() {
     }
   }
 
-  const handleDocumentSelect = (document: Document) => {
+  const handleDocumentSelect = (document: DocumentInfo) => {
     // Navigate to detail view
-    navigate(`/extract/detail/${document.id}`)
+    navigate(`/extract/detail/${document.document_id}`)
   }
 
-  const handleSingleOperation = (document: Document) => {
+  const handleSingleOperation = (document: DocumentInfo) => {
     // Navigate to detail view and start extraction
-    navigate(`/extract/detail/${document.id}?start=true`)
+    navigate(`/extract/detail/${document.document_id}?start=true`)
   }
 
-  const handleBatchOperation = async (documents: Document[]) => {
+  const handleBatchOperation = async (documents: DocumentInfo[]) => {
     const confirmed = window.confirm(
       `선택된 ${documents.length}개 문서의 정보를 추출하시겠습니까?`
     )

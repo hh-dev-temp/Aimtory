@@ -1,5 +1,4 @@
-import { ReactNode } from 'react'
-import { Card } from '@/components/ui/card'
+import type { ReactNode } from 'react'
 import { DocumentViewer } from './DocumentViewer'
 import { cn } from '@/lib/utils'
 

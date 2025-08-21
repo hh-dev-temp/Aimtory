@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileUpload } from '@/components/ui/file-upload'
@@ -6,11 +7,17 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { DetailView, DetailViewPanel, DocumentPreviewPanel } from '@/components/DetailView'
 import { TaggingResultsDisplay } from '@/components/TaggingResultsDisplay'
-import { uploadDocument, tagDocument, checkHealth } from '@/services/api'
-import { Loader2, Upload, FileText, Zap, Play, Tags } from 'lucide-react'
+import { uploadDocument, tagDocument, checkHealth, getDocument } from '@/services/api'
+import type { DocumentInfo } from '@/services/api'
+import { Loader2, Upload, FileText, Zap, Play, Tags, ArrowLeft } from 'lucide-react'
 
 export function TaggingPage() {
+  const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [document, setDocument] = useState<DocumentInfo | null>(null)
   const [provider, setProvider] = useState('gemini')
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
@@ -22,6 +29,29 @@ export function TaggingPage() {
       .then(() => setBackendStatus('connected'))
       .catch(() => setBackendStatus('error'))
   }, [])
+
+  // Load document data when ID is provided
+  useEffect(() => {
+    if (id) {
+      const loadDocument = async () => {
+        try {
+          const documentData = await getDocument(id)
+          setDocument(documentData)
+          
+          // Auto-start processing if 'start=true' query parameter
+          if (searchParams.get('start') === 'true') {
+            // Auto-start tagging process
+            console.log('Auto-starting tagging for document:', id)
+            // TODO: Start tagging automatically
+          }
+        } catch (error) {
+          console.error('Failed to load document:', error)
+        }
+      }
+      
+      loadDocument()
+    }
+  }, [id, searchParams])
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
@@ -208,8 +238,9 @@ export function TaggingPage() {
   const rightPanel = (
     <DocumentPreviewPanel
       file={selectedFile}
-      fileName={selectedFile?.name}
-      fileSize={selectedFile?.size}
+      fileName={selectedFile?.name || document?.filename}
+      fileSize={selectedFile?.size || document?.file_size}
+      uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
     />
   )
 

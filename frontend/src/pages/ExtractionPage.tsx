@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { DetailView, DetailViewPanel, DocumentPreviewPanel } from '@/components/DetailView'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
-import { uploadDocument, extractDocument, checkHealth } from '@/services/api'
+import { uploadDocument, extractDocument, checkHealth, getDocument } from '@/services/api'
+import type { DocumentInfo } from '@/services/api'
 import { Loader2, Upload, FileText, Zap, Play, ArrowLeft } from 'lucide-react'
 
 export function ExtractionPage() {
@@ -16,7 +17,7 @@ export function ExtractionPage() {
   const navigate = useNavigate()
   
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [document, setDocument] = useState<any>(null)
+  const [document, setDocument] = useState<DocumentInfo | null>(null)
   const [provider, setProvider] = useState('gemini')
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
@@ -32,22 +33,24 @@ export function ExtractionPage() {
   // Load document data when ID is provided
   useEffect(() => {
     if (id) {
-      // TODO: Fetch document data from API
-      // For now, mock the document data
-      const mockDocument = {
-        id,
-        filename: 'sample_document.pdf',
-        status: 'pending',
-        uploadDate: '2025-08-21',
-        fileSize: 2048000,
+      const loadDocument = async () => {
+        try {
+          const documentData = await getDocument(id)
+          setDocument(documentData)
+          
+          // Auto-start processing if 'start=true' query parameter
+          if (searchParams.get('start') === 'true') {
+            // Auto-start extraction process
+            console.log('Auto-starting extraction for document:', id)
+            // TODO: Start extraction automatically
+          }
+        } catch (error) {
+          console.error('Failed to load document:', error)
+          // Handle error - maybe navigate back to list or show error message
+        }
       }
-      setDocument(mockDocument)
       
-      // Auto-start processing if 'start=true' query parameter
-      if (searchParams.get('start') === 'true') {
-        // Auto-start extraction process
-        console.log('Auto-starting extraction for document:', id)
-      }
+      loadDocument()
     }
   }, [id, searchParams])
 
@@ -127,8 +130,8 @@ export function ExtractionPage() {
                 {document.filename}
               </CardTitle>
               <CardDescription>
-                {document.fileSize ? `${(document.fileSize / (1024 * 1024)).toFixed(2)} MB` : ''} • 
-                {new Date(document.uploadDate).toLocaleDateString('ko-KR')} 업로드
+                {document.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
+                {new Date(document.upload_date).toLocaleDateString('ko-KR')} 업로드
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -193,10 +196,10 @@ export function ExtractionPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-blue-500" />
-                {selectedFile.name}
+                {selectedFile?.name}
               </CardTitle>
               <CardDescription>
-                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • 정보 추출 준비 완료
+                {selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • 정보 추출 준비 완료` : ''}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -301,8 +304,9 @@ export function ExtractionPage() {
   const rightPanel = (
     <DocumentPreviewPanel
       file={selectedFile}
-      fileName={selectedFile?.name}
-      fileSize={selectedFile?.size}
+      fileName={selectedFile?.name || document?.filename}
+      fileSize={selectedFile?.size || document?.file_size}
+      uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
     />
   )
 

@@ -28,79 +28,18 @@ import {
   EyeOff,
   Trash2
 } from 'lucide-react'
-
-// Types for document management
-interface Document {
-  id: string
-  filename: string
-  status: 'completed' | 'processing' | 'pending' | 'failed'
-  confidence?: number
-  uploadDate: string
-  fileSize: number
-  tags?: string[]
-  extractStatus?: 'completed' | 'processing' | 'pending'
-  summarizeStatus?: 'completed' | 'processing' | 'pending'
-  tagStatus?: 'completed' | 'processing' | 'pending'
-}
+import { getDocuments } from '@/services/api'
+import type { DocumentInfo } from '@/services/api'
 
 interface DocumentListViewProps {
   operation: 'extract' | 'summarize' | 'tag'
   title: string
   description: string
-  onDocumentSelect?: (document: Document) => void
+  onDocumentSelect?: (document: DocumentInfo) => void
   onUpload?: (file: File) => void
-  onSingleOperation?: (document: Document) => void
-  onBatchOperation?: (documents: Document[]) => void
+  onSingleOperation?: (document: DocumentInfo) => void
+  onBatchOperation?: (documents: DocumentInfo[]) => void
 }
-
-// Mock data for development - will be replaced with real API calls
-const mockDocuments: Document[] = [
-  {
-    id: '1',
-    filename: 'contract_2024.pdf',
-    status: 'completed',
-    confidence: 0.95,
-    uploadDate: '2025-08-21',
-    fileSize: 2048000,
-    extractStatus: 'completed',
-    summarizeStatus: 'pending',
-    tagStatus: 'completed',
-    tags: ['계약서', '법무']
-  },
-  {
-    id: '2',
-    filename: 'invoice_jan.pdf',
-    status: 'processing',
-    confidence: 0.87,
-    uploadDate: '2025-08-20',
-    fileSize: 1536000,
-    extractStatus: 'processing',
-    summarizeStatus: 'pending',
-    tagStatus: 'pending',
-  },
-  {
-    id: '3',
-    filename: 'report_q4.pdf',
-    status: 'pending',
-    uploadDate: '2025-08-19',
-    fileSize: 3072000,
-    extractStatus: 'pending',
-    summarizeStatus: 'pending',
-    tagStatus: 'pending',
-  },
-  {
-    id: '4',
-    filename: 'presentation.pdf',
-    status: 'completed',
-    confidence: 0.92,
-    uploadDate: '2025-08-18',
-    fileSize: 5120000,
-    extractStatus: 'completed',
-    summarizeStatus: 'completed',
-    tagStatus: 'completed',
-    tags: ['프레젠테이션', '회의']
-  },
-]
 
 type SortField = 'filename' | 'status' | 'confidence' | 'uploadDate'
 type SortDirection = 'asc' | 'desc'
@@ -114,31 +53,57 @@ export function DocumentListView({
   onSingleOperation,
   onBatchOperation
 }: DocumentListViewProps) {
-  const [documents, setDocuments] = useState<Document[]>(mockDocuments)
+  const [documents, setDocuments] = useState<DocumentInfo[]>([])
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [sortField, setSortField] = useState<SortField>('uploadDate')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
   const [showFilters, setShowFilters] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [pageSize] = useState(20)
+
+  // Fetch documents from API
+  const fetchDocuments = async () => {
+    try {
+      setLoading(true)
+      const response = await getDocuments({
+        filename: searchTerm || undefined,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        page,
+        page_size: pageSize
+      })
+      
+      setDocuments(response.documents)
+      setTotal(response.total)
+    } catch (error) {
+      console.error('Failed to fetch documents:', error)
+      setDocuments([])
+      setTotal(0)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Load documents on component mount and when filters change
+  useEffect(() => {
+    fetchDocuments()
+  }, [searchTerm, statusFilter, page])
 
   // Get operation-specific status
-  const getOperationStatus = (doc: Document) => {
+  const getOperationStatus = (doc: DocumentInfo) => {
     switch (operation) {
-      case 'extract': return doc.extractStatus || 'pending'
-      case 'summarize': return doc.summarizeStatus || 'pending'  
-      case 'tag': return doc.tagStatus || 'pending'
+      case 'extract': return doc.extraction_status || 'NOT_STARTED'
+      case 'summarize': return doc.summary_status || 'NOT_STARTED'  
+      case 'tag': return doc.tagging_status || 'NOT_STARTED'
       default: return doc.status
     }
   }
 
-  // Filter and sort documents
+  // Client-side filtering and sorting (API already handles server-side filtering)
   const filteredDocuments = documents
-    .filter(doc => {
-      const matchesSearch = doc.filename.toLowerCase().includes(searchTerm.toLowerCase())
-      const matchesStatus = statusFilter === 'all' || getOperationStatus(doc) === statusFilter
-      return matchesSearch && matchesStatus
-    })
     .sort((a, b) => {
       let aVal, bVal
       
@@ -152,12 +117,12 @@ export function DocumentListView({
           bVal = getOperationStatus(b)
           break
         case 'confidence':
-          aVal = a.confidence || 0
-          bVal = b.confidence || 0
+          aVal = a.confidence_avg || 0
+          bVal = b.confidence_avg || 0
           break
         case 'uploadDate':
-          aVal = new Date(a.uploadDate).getTime()
-          bVal = new Date(b.uploadDate).getTime()
+          aVal = new Date(a.upload_date).getTime()
+          bVal = new Date(b.upload_date).getTime()
           break
         default:
           return 0
@@ -181,7 +146,7 @@ export function DocumentListView({
   // Handle selection
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
-      setSelectedDocuments(filteredDocuments.map(doc => doc.id))
+      setSelectedDocuments(filteredDocuments.map(doc => doc.document_id))
     } else {
       setSelectedDocuments([])
     }
@@ -246,7 +211,7 @@ export function DocumentListView({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <FileUpload onFileSelect={onUpload} />
+            <FileUpload onFileSelect={onUpload || (() => {})} />
           </CardContent>
         </Card>
 
@@ -282,7 +247,7 @@ export function DocumentListView({
                   <Button
                     onClick={() => {
                       const selected = documents.filter(doc => 
-                        selectedDocuments.includes(doc.id)
+                        selectedDocuments.includes(doc.document_id)
                       )
                       onBatchOperation?.(selected)
                     }}
@@ -393,7 +358,7 @@ export function DocumentListView({
               <TableBody>
                 {filteredDocuments.map((document) => (
                   <TableRow
-                    key={document.id}
+                    key={document.document_id}
                     className="cursor-pointer hover:bg-gray-50"
                     onClick={(e) => {
                       if (e.target instanceof HTMLInputElement) return
@@ -402,9 +367,9 @@ export function DocumentListView({
                   >
                     <TableCell>
                       <Checkbox
-                        checked={selectedDocuments.includes(document.id)}
+                        checked={selectedDocuments.includes(document.document_id)}
                         onCheckedChange={(checked) => 
-                          handleSelectDocument(document.id, checked as boolean)
+                          handleSelectDocument(document.document_id, checked as boolean)
                         }
                         onClick={(e) => e.stopPropagation()}
                       />
@@ -412,32 +377,32 @@ export function DocumentListView({
                     <TableCell className="font-medium">
                       {document.filename}
                       <div className="text-sm text-gray-500">
-                        {(document.fileSize / (1024 * 1024)).toFixed(1)} MB
+                        {(document.file_size / (1024 * 1024)).toFixed(1)} MB
                       </div>
                     </TableCell>
                     <TableCell>
                       {getStatusBadge(getOperationStatus(document))}
                     </TableCell>
                     <TableCell>
-                      {document.confidence ? 
-                        `${(document.confidence * 100).toFixed(0)}%` : 
+                      {document.confidence_avg ? 
+                        `${(document.confidence_avg * 100).toFixed(0)}%` : 
                         '-'
                       }
                     </TableCell>
                     <TableCell>
-                      {new Date(document.uploadDate).toLocaleDateString('ko-KR')}
+                      {new Date(document.upload_date).toLocaleDateString('ko-KR')}
                     </TableCell>
                     {operation === 'tag' && (
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
-                          {document.tags?.slice(0, 2).map((tag, index) => (
+                          {document.tags_preview?.slice(0, 2).map((tag, index) => (
                             <Badge key={index} variant="outline" className="text-xs">
                               {tag}
                             </Badge>
                           ))}
-                          {document.tags && document.tags.length > 2 && (
+                          {document.tags_preview && document.tags_preview.length > 2 && (
                             <Badge variant="outline" className="text-xs">
-                              +{document.tags.length - 2}
+                              +{document.tags_preview.length - 2}
                             </Badge>
                           )}
                         </div>
