@@ -1,10 +1,15 @@
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileUpload } from '@/components/ui/file-upload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+// import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
+// import { TestCard } from '@/components/TestCard'
 import { uploadDocument, extractDocument, checkHealth } from '@/services/api'
+import { Loader2, Upload, FileText, Zap } from 'lucide-react'
 
 export function ExtractionPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -69,86 +74,126 @@ export function ExtractionPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground">정보 추출</h1>
-        <p className="text-muted-foreground mt-2">
-          문서에서 구조화된 정보를 추출하고 편집하세요
-        </p>
-        
-        {/* Backend Status */}
-        <div className="mt-4">
-          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-            backendStatus === 'connected' 
-              ? 'bg-green-100 text-green-800' 
-              : backendStatus === 'error'
-              ? 'bg-red-100 text-red-800'
-              : 'bg-yellow-100 text-yellow-800'
-          }`}>
-            {backendStatus === 'connected' 
-              ? '🟢 Backend Connected' 
-              : backendStatus === 'error'
-              ? '🔴 Backend Disconnected'
-              : '🟡 Checking Backend...'}
-          </span>
-        </div>
-      </div>
-
-      <div className="grid gap-8 md:grid-cols-2">
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Upload Document</h2>
-          <FileUpload onFileSelect={handleFileSelect} />
-          
-          {selectedFile && (
-            <div className="p-4 bg-card border rounded-lg">
-              <h3 className="font-medium mb-2">File Selected</h3>
-              <p className="text-sm text-muted-foreground">
-                {selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
-              </p>
-            </div>
-          )}
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">정보 추출</h1>
+          <p className="text-gray-600 mt-2">
+            문서에서 구조화된 정보를 추출하고 편집하세요
+          </p>
         </div>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Processing Options</h2>
-          
-          <div className="space-y-2">
-            <Label htmlFor="provider">AI Provider</Label>
-            <select 
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="gemini">Gemini (Demo)</option>
-              <option value="local" disabled>Local AI (Coming Soon)</option>
-            </select>
+
+        <div className="grid gap-8 lg:grid-cols-2">
+          {/* Upload Section */}
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Upload className="h-5 w-5" />
+                  문서 업로드
+                </CardTitle>
+                <CardDescription>
+                  PDF, 이미지, 텍스트 파일을 업로드하여 정보를 추출하세요
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FileUpload onFileSelect={handleFileSelect} />
+                
+                {selectedFile && (
+                  <Card className="mt-4">
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-3">
+                        <FileText className="h-8 w-8 text-blue-500" />
+                        <div>
+                          <p className="font-medium">{selectedFile.name}</p>
+                          <p className="text-sm text-gray-500">
+                            {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </CardContent>
+            </Card>
           </div>
 
-          <Button 
-            className="w-full" 
-            disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
-            onClick={processDocument}
-          >
-            {isProcessing ? 'Processing...' : 'Extract Information'}
-          </Button>
-        </div>
-      </div>
+          {/* Processing Options */}
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Zap className="h-5 w-5" />
+                  처리 옵션
+                </CardTitle>
+                <CardDescription>
+                  AI 모델과 처리 설정을 선택하세요
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="provider">AI 제공업체</Label>
+                  <select 
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="gemini">Gemini (데모)</option>
+                    <option value="local" disabled>Local AI (곧 출시)</option>
+                  </select>
+                </div>
 
-      {/* Results Section */}
-      {result && (
-        <div className="mt-8">
-          <h2 className="text-2xl font-semibold mb-4">Extraction Results</h2>
-          <div className="border rounded-lg p-4 bg-card">
-            {result.result ? (
-              <ExtractionResultsTable result={result.result} />
-            ) : (
-              <pre className="text-sm bg-muted p-4 rounded overflow-auto">
-                {JSON.stringify(result, null, 2)}
-              </pre>
-            )}
+                <Button 
+                  className="w-full" 
+                  size="lg"
+                  disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
+                  onClick={processDocument}
+                >
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      처리 중...
+                    </>
+                  ) : (
+                    '정보 추출 시작'
+                  )}
+                </Button>
+
+                {backendStatus !== 'connected' && (
+                  <div className="flex justify-center">
+                    <Badge variant="destructive">
+                      백엔드 연결이 필요합니다
+                    </Badge>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         </div>
-      )}
+
+        {/* Results Section */}
+        {result && (
+          <Card className="mt-8">
+            <CardHeader>
+              <CardTitle>추출 결과</CardTitle>
+              <CardDescription>
+                추출된 정보를 편집하고 저장할 수 있습니다
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {result.result ? (
+                <ExtractionResultsTable result={result.result} />
+              ) : (
+                <pre className="text-sm bg-gray-100 p-4 rounded-lg overflow-auto max-h-96">
+                  {JSON.stringify(result, null, 2)}
+                </pre>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </div>
   )
 }
