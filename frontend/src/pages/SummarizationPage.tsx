@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileUpload } from '@/components/ui/file-upload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { DetailView, DetailViewPanel, DocumentPreviewPanel } from '@/components/DetailView'
 import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
 import { uploadDocument, summarizeDocument, checkHealth } from '@/services/api'
+import { Loader2, Upload, FileText, Zap, Play } from 'lucide-react'
 
 export function SummarizationPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -78,133 +82,207 @@ export function SummarizationPage() {
     }
   }
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground">정보 요약</h1>
-        <p className="text-muted-foreground mt-2">
-          문서의 핵심 내용을 다양한 스타일로 요약하세요
-        </p>
-        
-        {/* Backend Status */}
-        <div className="mt-4">
-          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-            backendStatus === 'connected' 
-              ? 'bg-green-100 text-green-800' 
-              : backendStatus === 'error'
-              ? 'bg-red-100 text-red-800'
-              : 'bg-yellow-100 text-yellow-800'
-          }`}>
-            {backendStatus === 'connected' 
-              ? '🟢 Backend Connected' 
-              : backendStatus === 'error'
-              ? '🔴 Backend Disconnected'
-              : '🟡 Checking Backend...'}
-          </span>
-        </div>
+  // Left Panel - Processing Interface
+  const leftPanel = (
+    <DetailViewPanel
+      title="정보 요약"
+      description="문서의 핵심 내용을 다양한 스타일로 요약하세요"
+    >
+      <div className="space-y-6">
+        {/* File Upload Section */}
+        {!selectedFile ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Upload className="h-5 w-5" />
+                문서 업로드
+              </CardTitle>
+              <CardDescription>
+                PDF, 이미지, 텍스트 파일을 업로드하여 요약하세요
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FileUpload onFileSelect={handleFileSelect} />
+            </CardContent>
+          </Card>
+        ) : !result ? (
+          /* Processing Options */
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-blue-500" />
+                {selectedFile.name}
+              </CardTitle>
+              <CardDescription>
+                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • 요약 옵션 설정
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="provider">AI 제공업체</Label>
+                <select 
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="gemini">Gemini (데모)</option>
+                  <option value="local" disabled>Local AI (곧 출시)</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="length">요약 길이</Label>
+                  <select 
+                    value={summaryLength}
+                    onChange={(e) => setSummaryLength(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="s">Short (짧게)</option>
+                    <option value="m">Medium (보통)</option>
+                    <option value="l">Long (자세하게)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="style">요약 스타일</Label>
+                  <select 
+                    value={summaryStyle}
+                    onChange={(e) => setSummaryStyle(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="formal">Formal (공식)</option>
+                    <option value="Academic">Academic (학술)</option>
+                    <option value="Youtube">YouTube (캐주얼)</option>
+                    <option value="Custom">Custom (커스텀)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Custom Style Input */}
+              {summaryStyle === 'Custom' && (
+                <div className="space-y-2">
+                  <Label htmlFor="customStyle">커스텀 스타일 지시사항</Label>
+                  <Input
+                    id="customStyle"
+                    value={customStyleText}
+                    onChange={(e) => setCustomStyleText(e.target.value)}
+                    placeholder="예: 친근한 선생님이 학생에게 설명하듯이..."
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              <div className="flex gap-3">
+                <Button 
+                  className="flex-1" 
+                  size="lg"
+                  disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
+                  onClick={processDocument}
+                >
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      요약 중...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="mr-2 h-4 w-4" />
+                      요약 시작
+                    </>
+                  )}
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => {
+                    setSelectedFile(null)
+                    setResult(null)
+                  }}
+                >
+                  다시 선택
+                </Button>
+              </div>
+
+              {backendStatus !== 'connected' && (
+                <div className="flex justify-center">
+                  <Badge variant="destructive">
+                    백엔드 연결이 필요합니다
+                  </Badge>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          /* Results Section */
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-green-600" />
+                요약 결과
+              </CardTitle>
+              <CardDescription>
+                생성된 요약을 편집하고 저장할 수 있습니다
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {result.result ? (
+                <SummarizationResultsDisplay 
+                  result={result.result} 
+                  length={summaryLength}
+                  style={summaryStyle}
+                />
+              ) : (
+                <pre className="text-sm bg-gray-100 p-4 rounded-lg overflow-auto max-h-96">
+                  {JSON.stringify(result, null, 2)}
+                </pre>
+              )}
+              <div className="flex gap-3 mt-6">
+                <Button 
+                  onClick={() => {
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  재요약
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setSelectedFile(null)
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  새 문서
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
+    </DetailViewPanel>
+  )
 
-      <div className="grid gap-8 md:grid-cols-2">
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Upload Document</h2>
-          <FileUpload onFileSelect={handleFileSelect} />
-          
-          {selectedFile && (
-            <div className="p-4 bg-card border rounded-lg">
-              <h3 className="font-medium mb-2">File Selected</h3>
-              <p className="text-sm text-muted-foreground">
-                {selectedFile.name} ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-semibold">Processing Options</h2>
-          
-          <div className="space-y-2">
-            <Label htmlFor="provider">AI Provider</Label>
-            <select 
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="gemini">Gemini (Demo)</option>
-              <option value="local" disabled>Local AI (Coming Soon)</option>
-            </select>
-          </div>
-
-          {/* Summarization Options */}
-          <div className="space-y-2">
-            <Label htmlFor="length">Summary Length</Label>
-            <select 
-              value={summaryLength}
-              onChange={(e) => setSummaryLength(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="s">Short</option>
-              <option value="m">Medium</option>
-              <option value="l">Long</option>
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="style">Summary Style</Label>
-            <select 
-              value={summaryStyle}
-              onChange={(e) => setSummaryStyle(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            >
-              <option value="formal">Formal</option>
-              <option value="Academic">Academic</option>
-              <option value="Youtube">YouTube</option>
-              <option value="Custom">Custom</option>
-            </select>
-          </div>
-
-          {/* Custom Style Input */}
-          {summaryStyle === 'Custom' && (
-            <div className="space-y-2">
-              <Label htmlFor="customStyle">Custom Style Instructions</Label>
-              <Input
-                id="customStyle"
-                value={customStyleText}
-                onChange={(e) => setCustomStyleText(e.target.value)}
-                placeholder="e.g., Write like a friendly teacher explaining to a student..."
-                className="w-full"
-              />
-            </div>
-          )}
-
-          <Button 
-            className="w-full" 
-            disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
-            onClick={processDocument}
-          >
-            {isProcessing ? 'Processing...' : 'Summarize Document'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Results Section */}
-      {result && (
-        <div className="mt-8">
-          <h2 className="text-2xl font-semibold mb-4">Summarization Results</h2>
-          <div className="border rounded-lg p-4 bg-card">
-            {result.result ? (
-              <SummarizationResultsDisplay 
-                result={result.result} 
-                length={summaryLength}
-                style={summaryStyle}
-              />
-            ) : (
-              <pre className="text-sm bg-muted p-4 rounded overflow-auto">
-                {JSON.stringify(result, null, 2)}
-              </pre>
-            )}
+  // Right Panel - Document Preview
+  const rightPanel = (
+    <DocumentPreviewPanel
+      fileName={selectedFile?.name}
+      fileSize={selectedFile?.size}
+    >
+      {selectedFile && (
+        <div className="h-full flex items-center justify-center text-gray-500">
+          <div className="text-center">
+            <FileText className="h-16 w-16 mx-auto mb-4 text-blue-500" />
+            <p className="text-lg font-medium">{selectedFile.name}</p>
+            <p className="text-sm text-gray-400">
+              PDF 뷰어는 다음 커밋에서 구현됩니다
+            </p>
           </div>
         </div>
       )}
-    </div>
+    </DocumentPreviewPanel>
+  )
+
+  return (
+    <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
   )
 }
