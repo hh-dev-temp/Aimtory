@@ -4,6 +4,8 @@ import { FileUpload } from '@/components/ui/file-upload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
+import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
+import { TaggingResultsDisplay } from '@/components/TaggingResultsDisplay'
 import { uploadDocument, extractDocument, summarizeDocument, tagDocument, checkHealth } from '@/services/api'
 
 function App() {
@@ -13,6 +15,11 @@ function App() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
+  
+  // Summarization options
+  const [summaryLength, setSummaryLength] = useState('m')
+  const [summaryStyle, setSummaryStyle] = useState('formal')
+  const [customStyleText, setCustomStyleText] = useState('')
 
   // Check backend status on load
   useEffect(() => {
@@ -66,8 +73,9 @@ function App() {
         case 'summarize':
           apiResponse = await summarizeDocument({
             ...baseRequest,
-            length: 'm',
-            style: 'formal'
+            length: summaryLength,
+            style: summaryStyle,
+            custom_style: summaryStyle === 'Custom' ? customStyleText : undefined
           })
           break
         case 'tag':
@@ -158,6 +166,52 @@ function App() {
               </select>
             </div>
 
+            {/* Summarization Options */}
+            {action === 'summarize' && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="length">Summary Length</Label>
+                  <select 
+                    value={summaryLength}
+                    onChange={(e) => setSummaryLength(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="s">Short</option>
+                    <option value="m">Medium</option>
+                    <option value="l">Long</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="style">Summary Style</Label>
+                  <select 
+                    value={summaryStyle}
+                    onChange={(e) => setSummaryStyle(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="formal">Formal</option>
+                    <option value="Academic">Academic</option>
+                    <option value="Youtube">YouTube</option>
+                    <option value="Custom">Custom</option>
+                  </select>
+                </div>
+
+                {/* Custom Style Input */}
+                {summaryStyle === 'Custom' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="customStyle">Custom Style Instructions</Label>
+                    <Input
+                      id="customStyle"
+                      value={customStyleText}
+                      onChange={(e) => setCustomStyleText(e.target.value)}
+                      placeholder="e.g., Write like a friendly teacher explaining to a student..."
+                      className="w-full"
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
             <Button 
               className="w-full" 
               disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
@@ -175,6 +229,14 @@ function App() {
             <div className="border rounded-lg p-4 bg-card">
               {action === 'extract' && result.result ? (
                 <ExtractionResultsTable result={result.result} />
+              ) : action === 'summarize' && result.result ? (
+                <SummarizationResultsDisplay 
+                  result={result.result} 
+                  length={summaryLength}
+                  style={summaryStyle}
+                />
+              ) : action === 'tag' && result.result ? (
+                <TaggingResultsDisplay result={result.result} />
               ) : (
                 <pre className="text-sm bg-muted p-4 rounded overflow-auto">
                   {JSON.stringify(result, null, 2)}

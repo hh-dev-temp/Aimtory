@@ -182,9 +182,9 @@ class GeminiProvider:
             
             style_instructions = {
                 "formal": "professional and formal business tone",
-                "academic": "academic and analytical tone with scholarly language",
-                "youtube": "casual, engaging, and easy-to-understand tone with emojis when appropriate",
-                "custom": custom_style or "natural and balanced tone"
+                "Academic": "academic and analytical tone with scholarly language",
+                "Youtube": "casual, engaging, and easy-to-understand tone like a YouTube video description",
+                "Custom": custom_style or "natural and balanced tone"
             }
             
             prompt = f"""
