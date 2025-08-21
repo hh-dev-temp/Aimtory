@@ -262,6 +262,148 @@ class ChatRepository:
     def __init__(self):
         self._mock_sessions: List[ChatSession] = []
         self._mock_messages: List[ChatMessage] = []
+    
+    def create_session(self, session: ChatSession) -> ChatSession:
+        """Create a new chat session"""
+        client = get_db_client()
+        
+        if not client:
+            return self.create_session_mock(session)
+        
+        # Convert to dict for Supabase
+        session_data = session.model_dump()
+        result = client.table("chat_sessions").insert(session_data).execute()
+        
+        if result.data:
+            return ChatSession(**result.data[0])
+        else:
+            raise Exception("Failed to create chat session")
+    
+    def create_session_mock(self, session: ChatSession) -> ChatSession:
+        """Fallback: Create session in mock storage"""
+        self._mock_sessions.append(session)
+        return session
+    
+    def get_session_by_id(self, session_id: str) -> Optional[ChatSession]:
+        """Get session by ID"""
+        client = get_db_client()
+        
+        if not client:
+            return self.get_session_by_id_mock(session_id)
+        
+        result = client.table("chat_sessions").select("*").eq("session_id", session_id).execute()
+        
+        if result.data:
+            return ChatSession(**result.data[0])
+        return None
+    
+    def get_session_by_id_mock(self, session_id: str) -> Optional[ChatSession]:
+        """Fallback: Get session from mock storage"""
+        return next((s for s in self._mock_sessions if s.session_id == session_id), None)
+    
+    def list_sessions_by_document(self, document_id: str) -> List[ChatSession]:
+        """Get all sessions for a document"""
+        client = get_db_client()
+        
+        if not client:
+            return self.list_sessions_by_document_mock(document_id)
+        
+        result = client.table("chat_sessions").select("*").eq("document_id", document_id).order("last_message_at", desc=True).execute()
+        return [ChatSession(**session) for session in result.data]
+    
+    def list_sessions_by_document_mock(self, document_id: str) -> List[ChatSession]:
+        """Fallback: Get sessions from mock storage"""
+        sessions = [s for s in self._mock_sessions if s.document_id == document_id]
+        sessions.sort(key=lambda x: x.last_message_at, reverse=True)
+        return sessions
+    
+    def create_message(self, message: ChatMessage) -> ChatMessage:
+        """Create a new chat message"""
+        client = get_db_client()
+        
+        if not client:
+            return self.create_message_mock(message)
+        
+        # Convert to dict for Supabase
+        message_data = message.model_dump()
+        result = client.table("chat_messages").insert(message_data).execute()
+        
+        if result.data:
+            return ChatMessage(**result.data[0])
+        else:
+            raise Exception("Failed to create chat message")
+    
+    def create_message_mock(self, message: ChatMessage) -> ChatMessage:
+        """Fallback: Create message in mock storage"""
+        self._mock_messages.append(message)
+        return message
+    
+    def list_messages_by_session(self, session_id: str) -> List[ChatMessage]:
+        """Get all messages for a session"""
+        client = get_db_client()
+        
+        if not client:
+            return self.list_messages_by_session_mock(session_id)
+        
+        result = client.table("chat_messages").select("*").eq("session_id", session_id).order("created_at", desc=False).execute()
+        return [ChatMessage(**message) for message in result.data]
+    
+    def list_messages_by_session_mock(self, session_id: str) -> List[ChatMessage]:
+        """Fallback: Get messages from mock storage"""
+        messages = [m for m in self._mock_messages if m.session_id == session_id]
+        messages.sort(key=lambda x: x.created_at)
+        return messages
+    
+    def update_session_activity(self, session_id: str) -> Optional[ChatSession]:
+        """Update last_message_at for a session"""
+        client = get_db_client()
+        
+        if not client:
+            return self.update_session_activity_mock(session_id)
+        
+        updates = {
+            "last_message_at": datetime.utcnow().isoformat(),
+            "message_count": "message_count + 2"  # +2 for user + assistant message
+        }
+        
+        result = client.table("chat_sessions").update(updates).eq("session_id", session_id).execute()
+        
+        if result.data:
+            return ChatSession(**result.data[0])
+        return None
+    
+    def update_session_activity_mock(self, session_id: str) -> Optional[ChatSession]:
+        """Fallback: Update session in mock storage"""
+        for session in self._mock_sessions:
+            if session.session_id == session_id:
+                session.last_message_at = datetime.utcnow()
+                session.message_count += 2
+                return session
+        return None
+    
+    def delete_session(self, session_id: str) -> bool:
+        """Delete a chat session and all its messages"""
+        client = get_db_client()
+        
+        if not client:
+            return self.delete_session_mock(session_id)
+        
+        # Delete messages first
+        client.table("chat_messages").delete().eq("session_id", session_id).execute()
+        
+        # Then delete session
+        result = client.table("chat_sessions").delete().eq("session_id", session_id).execute()
+        return len(result.data) > 0
+    
+    def delete_session_mock(self, session_id: str) -> bool:
+        """Fallback: Delete session from mock storage"""
+        # Delete messages
+        self._mock_messages = [m for m in self._mock_messages if m.session_id != session_id]
+        
+        # Delete session
+        original_length = len(self._mock_sessions)
+        self._mock_sessions = [s for s in self._mock_sessions if s.session_id != session_id]
+        return len(self._mock_sessions) < original_length
 
 class ApiKeyRepository:
     """Repository for API key operations"""
