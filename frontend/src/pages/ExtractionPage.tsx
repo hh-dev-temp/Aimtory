@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useParams, useSearchParams, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FileUpload } from '@/components/ui/file-upload'
@@ -7,10 +8,15 @@ import { Badge } from '@/components/ui/badge'
 import { DetailView, DetailViewPanel, DocumentPreviewPanel } from '@/components/DetailView'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
 import { uploadDocument, extractDocument, checkHealth } from '@/services/api'
-import { Loader2, Upload, FileText, Zap, Play } from 'lucide-react'
+import { Loader2, Upload, FileText, Zap, Play, ArrowLeft } from 'lucide-react'
 
 export function ExtractionPage() {
+  const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [document, setDocument] = useState<any>(null)
   const [provider, setProvider] = useState('gemini')
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
@@ -22,6 +28,28 @@ export function ExtractionPage() {
       .then(() => setBackendStatus('connected'))
       .catch(() => setBackendStatus('error'))
   }, [])
+
+  // Load document data when ID is provided
+  useEffect(() => {
+    if (id) {
+      // TODO: Fetch document data from API
+      // For now, mock the document data
+      const mockDocument = {
+        id,
+        filename: 'sample_document.pdf',
+        status: 'pending',
+        uploadDate: '2025-08-21',
+        fileSize: 2048000,
+      }
+      setDocument(mockDocument)
+      
+      // Auto-start processing if 'start=true' query parameter
+      if (searchParams.get('start') === 'true') {
+        // Auto-start extraction process
+        console.log('Auto-starting extraction for document:', id)
+      }
+    }
+  }, [id, searchParams])
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
@@ -78,8 +106,73 @@ export function ExtractionPage() {
       description="문서에서 구조화된 정보를 추출하고 편집하세요"
     >
       <div className="space-y-6">
-        {/* File Upload Section */}
-        {!selectedFile ? (
+        {/* Back Button */}
+        {id && (
+          <Button
+            variant="outline"
+            onClick={() => navigate('/extract')}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            목록으로 돌아가기
+          </Button>
+        )}
+
+        {/* Document Context or File Upload */}
+        {document && !selectedFile ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-blue-500" />
+                {document.filename}
+              </CardTitle>
+              <CardDescription>
+                {document.fileSize ? `${(document.fileSize / (1024 * 1024)).toFixed(2)} MB` : ''} • 
+                {new Date(document.uploadDate).toLocaleDateString('ko-KR')} 업로드
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="provider">AI 제공업체</Label>
+                <select 
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="gemini">Gemini (데모)</option>
+                  <option value="local" disabled>Local AI (곧 출시)</option>
+                </select>
+              </div>
+
+              <Button 
+                className="w-full" 
+                size="lg"
+                disabled={isProcessing || backendStatus !== 'connected'}
+                onClick={processDocument}
+              >
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    처리 중...
+                  </>
+                ) : (
+                  <>
+                    <Play className="mr-2 h-4 w-4" />
+                    정보 추출 시작
+                  </>
+                )}
+              </Button>
+
+              {backendStatus !== 'connected' && (
+                <div className="flex justify-center">
+                  <Badge variant="destructive">
+                    백엔드 연결이 필요합니다
+                  </Badge>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ) : !selectedFile && !document ? (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
