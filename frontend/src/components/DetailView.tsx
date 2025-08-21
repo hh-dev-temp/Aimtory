@@ -1,5 +1,6 @@
 import { ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
+import { DocumentViewer } from './DocumentViewer'
 import { cn } from '@/lib/utils'
 
 interface DetailViewProps {
@@ -57,31 +58,24 @@ export function DetailViewPanel({ children, title, description, className }: Det
 }
 
 interface DocumentPreviewPanelProps {
+  file?: File | null
   fileName?: string
   filePath?: string
   fileSize?: number
-  children?: ReactNode
+  uploadPath?: string
 }
 
-export function DocumentPreviewPanel({ fileName, filePath, fileSize, children }: DocumentPreviewPanelProps) {
+export function DocumentPreviewPanel({ file, fileName, filePath, fileSize, uploadPath }: DocumentPreviewPanelProps) {
   return (
     <DetailViewPanel
       title="문서 미리보기"
       description={fileName ? `${fileName} ${fileSize ? `(${(fileSize / (1024 * 1024)).toFixed(2)} MB)` : ''}` : '업로드된 문서를 여기서 미리 볼 수 있습니다'}
     >
-      <Card className="h-full">
-        <div className="h-full p-6">
-          {children || (
-            <div className="h-full flex items-center justify-center text-gray-500">
-              <div className="text-center">
-                <div className="text-6xl mb-4">📄</div>
-                <p className="text-lg">문서를 업로드하면</p>
-                <p className="text-lg">미리보기가 표시됩니다</p>
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
+      <DocumentViewer 
+        file={file || null}
+        uploadPath={uploadPath}
+        className="h-full"
+      />
     </DetailViewPanel>
   )
 }

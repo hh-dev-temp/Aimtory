@@ -6,9 +6,12 @@ import uuid
 import os
 import shutil
 
+from ..database.repositories import document_repo
+from ..models.documents import Document, DocumentStatus, OperationStatus
+
 router = APIRouter()
 
-# Document models
+# Response models (keeping same API contract)
 class DocumentInfo(BaseModel):
     document_id: str
     filename: str
@@ -33,8 +36,7 @@ class DocumentListResponse(BaseModel):
     page: int
     page_size: int
 
-# Mock document storage (in production, this would be database)
-mock_documents: List[DocumentInfo] = []
+# Database integration ready - falls back to mock if not connected
 
 # Ensure upload directory exists
 UPLOAD_DIR = "uploads"

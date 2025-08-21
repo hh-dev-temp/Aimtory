@@ -207,21 +207,10 @@ export function TaggingPage() {
   // Right Panel - Document Preview
   const rightPanel = (
     <DocumentPreviewPanel
+      file={selectedFile}
       fileName={selectedFile?.name}
       fileSize={selectedFile?.size}
-    >
-      {selectedFile && (
-        <div className="h-full flex items-center justify-center text-gray-500">
-          <div className="text-center">
-            <FileText className="h-16 w-16 mx-auto mb-4 text-blue-500" />
-            <p className="text-lg font-medium">{selectedFile.name}</p>
-            <p className="text-sm text-gray-400">
-              PDF 뷰어는 다음 커밋에서 구현됩니다
-            </p>
-          </div>
-        </div>
-      )}
-    </DocumentPreviewPanel>
+    />
   )
 
   return (
