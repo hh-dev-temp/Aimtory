@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Navigation } from '@/components/Navigation'
+import { ExtractionListPage } from '@/pages/ExtractionListPage'
+import { SummarizationListPage } from '@/pages/SummarizationListPage'
+import { TaggingListPage } from '@/pages/TaggingListPage'
 import { ExtractionPage } from '@/pages/ExtractionPage'
 import { SummarizationPage } from '@/pages/SummarizationPage'
 import { TaggingPage } from '@/pages/TaggingPage'
@@ -23,9 +26,16 @@ function App() {
         <main>
           <Routes>
             <Route path="/" element={<Navigate to="/extract" replace />} />
-            <Route path="/extract" element={<ExtractionPage />} />
-            <Route path="/summarize" element={<SummarizationPage />} />
-            <Route path="/tag" element={<TaggingPage />} />
+            
+            {/* List Views - Main document management interfaces */}
+            <Route path="/extract" element={<ExtractionListPage />} />
+            <Route path="/summarize" element={<SummarizationListPage />} />
+            <Route path="/tag" element={<TaggingListPage />} />
+            
+            {/* Detail Views - Document processing interfaces */}
+            <Route path="/extract/detail/:id" element={<ExtractionPage />} />
+            <Route path="/summarize/detail/:id" element={<SummarizationPage />} />
+            <Route path="/tag/detail/:id" element={<TaggingPage />} />
           </Routes>
         </main>
       </div>

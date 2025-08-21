@@ -13,6 +13,11 @@ from app.services.ai_provider import (
     SummarizationResult,
     TaggingResult
 )
+from ..database.repositories import job_repo, result_repo
+from ..models.documents import ProcessingJob, OperationType, JobStatus
+from ..models.documents import ExtractionResult as ExtractionResultModel
+from ..models.documents import SummarizationResult as SummarizationResultModel
+from ..models.documents import TaggingResult as TaggingResultModel
 
 router = APIRouter()
 
@@ -109,25 +114,38 @@ class JobsResponse(BaseModel):
     page: int
     page_size: int
 
-# Mock job storage (in production, this would be MongoDB)
-mock_jobs: List[JobItem] = []
+# Database-ready job tracking (with mock fallback)
 
-def create_mock_job(file_id: str, action: str, provider: str, model: Optional[str], 
-                   filename: Optional[str] = None, confidence: Optional[float] = None) -> JobItem:
-    """Create a mock job entry"""
-    job = JobItem(
-        job_id=str(uuid.uuid4()),
-        file_id=file_id,
-        action=action,
-        status="COMPLETED",
+def create_job_record(document_id: str, operation_type: OperationType, provider: str, 
+                     model: Optional[str] = None, **config) -> ProcessingJob:
+    """Create a new processing job record"""
+    job = ProcessingJob(
+        document_id=document_id,
+        operation_type=operation_type,
+        status=JobStatus.IN_PROGRESS,
         provider=provider,
         model=model,
-        created_at=datetime.utcnow(),
-        completed_at=datetime.utcnow(),
-        confidence_avg=confidence,
-        filename=filename or f"document_{file_id}.pdf"
+        started_at=datetime.utcnow(),
+        **config  # Additional configuration (schema_id, length, style, etc.)
     )
-    mock_jobs.append(job)
+    
+    # Try database first, fallback to mock
+    try:
+        return job_repo.create(job)
+    except:
+        return job_repo.create_mock(job)
+
+def complete_job_record(job: ProcessingJob, confidence: Optional[float] = None, 
+                       error_message: Optional[str] = None) -> ProcessingJob:
+    """Mark job as completed or failed"""
+    job.completed_at = datetime.utcnow()
+    job.processing_duration = int((job.completed_at - job.started_at).total_seconds()) if job.started_at else None
+    job.status = JobStatus.FAILED if error_message else JobStatus.COMPLETED
+    job.confidence_avg = confidence
+    job.error_message = error_message
+    
+    # Update in storage (database or mock)
+    # Note: For now, we create new records. In production, we'd update existing ones.
     return job
 
 @router.post("/extract", response_model=ExtractResponse)
@@ -154,16 +172,30 @@ async def extract_document(request: ExtractRequest):
         )
         
         # Create job record
-        filename = request.metadata.get("original_filename") if request.metadata else None
         confidence_avg = sum(f.confidence or 0 for f in result.fields) / len(result.fields) if result.fields else None
-        job = create_mock_job(
-            file_id=request.file_id,
-            action="extract",
+        job = create_job_record(
+            document_id=request.file_id,
+            operation_type=OperationType.EXTRACT,
             provider=result.provider,
             model=result.model,
-            filename=filename,
-            confidence=confidence_avg
+            extraction_schema_id=request.schema_id
         )
+        job = complete_job_record(job, confidence_avg)
+        
+        # Store extraction results
+        extraction_result = ExtractionResultModel(
+            job_id=job.job_id,
+            document_id=request.file_id,
+            extracted_fields=result.fields,
+            field_count=len(result.fields),
+            average_confidence=confidence_avg or 0,
+            schema_used=request.schema_id
+        )
+        
+        try:
+            result_repo.create_extraction(extraction_result)
+        except:
+            result_repo.create_extraction_mock(extraction_result)
         
         # TODO: Save to MinIO jsonapi bucket
         # await save_json_to_minio(bucket="jsonapi", key=make_json_key(request), payload=result.model_dump())

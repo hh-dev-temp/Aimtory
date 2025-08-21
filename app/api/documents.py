@@ -68,25 +68,31 @@ async def upload_document(file: UploadFile = File(...)):
         # Get file size
         file_size = os.path.getsize(file_path)
         
-        # Create document record
-        document_info = DocumentInfo(
+        # Create document record using database layer
+        document = Document(
             document_id=document_id,
-            filename=file.filename,
+            original_filename=file.filename,
+            stored_filename=safe_filename,
             file_size=file_size,
-            upload_date=datetime.utcnow(),
-            status="UPLOADED",
-            extraction_status="NOT_STARTED",
-            summary_status="NOT_STARTED",
-            tagging_status="NOT_STARTED"
+            file_type=file.content_type,
+            file_path=file_path,
+            status=DocumentStatus.UPLOADED,
+            extraction_status=OperationStatus.NOT_STARTED,
+            summary_status=OperationStatus.NOT_STARTED,
+            tagging_status=OperationStatus.NOT_STARTED
         )
         
-        mock_documents.append(document_info)
+        # Try database first, fallback to mock
+        try:
+            saved_document = document_repo.create(document)
+        except:
+            saved_document = document_repo.create_mock(document)
         
         return DocumentUploadResponse(
-            document_id=document_id,
-            filename=file.filename,
+            document_id=saved_document.document_id,
+            filename=saved_document.original_filename,
             message="File uploaded successfully",
-            upload_path=file_path
+            upload_path=saved_document.file_path
         )
         
     except Exception as e:
@@ -103,36 +109,53 @@ async def list_documents(
 ):
     """List documents with filtering and pagination"""
     try:
-        # Filter documents
-        filtered_docs = mock_documents.copy()
-        
-        if status:
-            filtered_docs = [d for d in filtered_docs if d.status == status]
-        
-        if filename:
-            filtered_docs = [d for d in filtered_docs if filename.lower() in d.filename.lower()]
-        
-        if confidence_gte is not None:
-            filtered_docs = [d for d in filtered_docs if (d.confidence_avg or 0) >= confidence_gte]
-        
+        # Parse date filter if provided
+        parsed_date_from = None
         if date_from:
             try:
-                from_date = datetime.fromisoformat(date_from.replace('Z', '+00:00'))
-                filtered_docs = [d for d in filtered_docs if d.upload_date >= from_date]
+                parsed_date_from = datetime.fromisoformat(date_from.replace('Z', '+00:00'))
             except ValueError:
                 raise HTTPException(status_code=400, detail="Invalid date format")
         
-        # Sort by upload_date desc
-        filtered_docs.sort(key=lambda x: x.upload_date, reverse=True)
+        # Use database layer (with automatic fallback to mock)
+        try:
+            documents, total = document_repo.list(
+                status=status,
+                filename=filename,
+                confidence_gte=confidence_gte,
+                date_from=parsed_date_from,
+                page=page,
+                page_size=page_size
+            )
+        except:
+            documents, total = document_repo.list_mock(
+                status=status,
+                filename=filename,
+                confidence_gte=confidence_gte,
+                date_from=parsed_date_from,
+                page=page,
+                page_size=page_size
+            )
         
-        # Pagination
-        total = len(filtered_docs)
-        start_idx = (page - 1) * page_size
-        end_idx = start_idx + page_size
-        paginated_docs = filtered_docs[start_idx:end_idx]
+        # Convert to response format
+        doc_infos = []
+        for doc in documents:
+            doc_info = DocumentInfo(
+                document_id=doc.document_id,
+                filename=doc.original_filename,
+                file_size=doc.file_size,
+                upload_date=doc.upload_date,
+                status=doc.status,
+                extraction_status=doc.extraction_status,
+                summary_status=doc.summary_status,
+                tagging_status=doc.tagging_status,
+                confidence_avg=doc.confidence_avg,
+                tags_preview=doc.tags_preview
+            )
+            doc_infos.append(doc_info)
         
         return DocumentListResponse(
-            documents=paginated_docs,
+            documents=doc_infos,
             total=total,
             page=page,
             page_size=page_size
@@ -146,40 +169,78 @@ async def list_documents(
 @router.get("/{document_id}")
 async def get_document(document_id: str):
     """Get specific document details"""
-    document = next((d for d in mock_documents if d.document_id == document_id), None)
+    # Try database first, fallback to mock
+    try:
+        document = document_repo.get_by_id(document_id)
+    except:
+        document = document_repo.get_by_id_mock(document_id)
+    
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
-    return document
+    
+    # Convert to response format
+    return DocumentInfo(
+        document_id=document.document_id,
+        filename=document.original_filename,
+        file_size=document.file_size,
+        upload_date=document.upload_date,
+        status=document.status,
+        extraction_status=document.extraction_status,
+        summary_status=document.summary_status,
+        tagging_status=document.tagging_status,
+        confidence_avg=document.confidence_avg,
+        tags_preview=document.tags_preview
+    )
 
 @router.delete("/{document_id}")
 async def delete_document(document_id: str):
     """Delete a document"""
-    global mock_documents
-    
-    document = next((d for d in mock_documents if d.document_id == document_id), None)
+    # Check if document exists first
+    try:
+        document = document_repo.get_by_id(document_id)
+        if not document:
+            document = document_repo.get_by_id_mock(document_id)
+    except:
+        document = document_repo.get_by_id_mock(document_id)
+        
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
     
-    # Remove from mock storage
-    mock_documents = [d for d in mock_documents if d.document_id != document_id]
-    
-    # Try to delete file from disk
+    # Delete from database (with fallback to mock)
     try:
-        file_path = os.path.join(UPLOAD_DIR, f"{document_id}.*")
-        import glob
-        for file_to_delete in glob.glob(file_path):
-            os.remove(file_to_delete)
+        success = document_repo.delete(document_id)
+        if not success:
+            success = document_repo.delete_mock(document_id)
     except:
-        pass  # Ignore file deletion errors
+        success = document_repo.delete_mock(document_id)
+    
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to delete document")
+    
+    # Try to delete physical file from disk
+    try:
+        if hasattr(document, 'file_path'):
+            if os.path.exists(document.file_path):
+                os.remove(document.file_path)
+        else:
+            # Fallback: try to find file by document_id pattern
+            file_pattern = os.path.join(UPLOAD_DIR, f"{document_id}.*")
+            import glob
+            for file_to_delete in glob.glob(file_pattern):
+                os.remove(file_to_delete)
+    except Exception as e:
+        print(f"Warning: Could not delete physical file: {e}")
+        # Don't fail the API call if file deletion fails
     
     return {"message": "Document deleted successfully"}
 
 def update_document_status(document_id: str, **status_updates):
     """Helper function to update document status"""
-    for document in mock_documents:
-        if document.document_id == document_id:
-            for key, value in status_updates.items():
-                if hasattr(document, key):
-                    setattr(document, key, value)
-            return document
-    return None
+    try:
+        # Try database first, fallback to mock
+        updated = document_repo.update(document_id, **status_updates)
+        if not updated:
+            updated = document_repo.update_mock(document_id, **status_updates)
+        return updated
+    except:
+        return document_repo.update_mock(document_id, **status_updates)

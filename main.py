@@ -13,12 +13,33 @@ from app.api.ai import router as ai_router
 from app.api.documents import router as documents_router
 from app.api.schemas import router as schemas_router
 from app.api.chat import router as chat_router
+from app.database.connection import db_manager
 
 app = FastAPI(
     title="Aimtory Document AI API",
     description="Document extraction, summarization, and tagging service",
     version="1.0.0"
 )
+
+# Initialize database connection on startup
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database connection"""
+    print("Starting Aimtory Document AI API...")
+    
+    # Try to connect to Supabase (will fall back to mock if not available)
+    success = db_manager.connect()
+    if success:
+        print("CONNECTED to Supabase database")
+    else:
+        print("WARNING Using mock data storage (Supabase not configured)")
+        print("   To connect to Supabase, set SUPABASE_URL and SUPABASE_ANON_KEY environment variables")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Cleanup on shutdown"""
+    db_manager.disconnect()
+    print("Aimtory Document AI API shutdown complete")
 
 # CORS middleware
 app.add_middleware(
