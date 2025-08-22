@@ -80,37 +80,37 @@ class GeminiProvider:
                 parsed_response = json.loads(response_text)
                 extracted_fields = parsed_response.get("extracted_fields", [])
                 
-                # Convert to FieldItem objects
+                # Keep as plain dictionaries (no FieldItem conversion)
                 fields = []
                 for field_data in extracted_fields:
-                    field = FieldItem(
-                        key=field_data.get("key", ""),
-                        value=field_data.get("value"),
-                        confidence=field_data.get("confidence", 0.8),
-                        page=field_data.get("page", 1)
-                    )
-                    fields.append(field)
+                    field_dict = {
+                        "key": field_data.get("key", ""),
+                        "value": field_data.get("value"),
+                        "confidence": field_data.get("confidence", 0.8),
+                        "page": field_data.get("page", 1)
+                    }
+                    fields.append(field_dict)
                 
                 # If no fields extracted, show raw response for debugging
                 if not fields:
                     fields = [
-                        FieldItem(
-                            key="debug_response",
-                            value=response.text[:500],
-                            confidence=0.1,
-                            page=1
-                        )
+                        {
+                            "key": "debug_response",
+                            "value": response.text[:500],
+                            "confidence": 0.1,
+                            "page": 1
+                        }
                     ]
                 
             except json.JSONDecodeError as e:
                 # Fallback: show raw response
                 fields = [
-                    FieldItem(
-                        key="raw_response",
-                        value=response.text[:500],
-                        confidence=0.1,
-                        page=1
-                    )
+                    {
+                        "key": "raw_response",
+                        "value": response.text[:500],
+                        "confidence": 0.1,
+                        "page": 1
+                    }
                 ]
                 parsed_response = {"error": f"JSON parse error: {str(e)}", "raw_response": response.text}
             
@@ -124,7 +124,7 @@ class GeminiProvider:
             
             return ExtractionResult(
                 file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
-                fields=[f.model_dump() for f in fields],  # Convert FieldItem objects to dicts
+                fields=fields,  # Already plain dictionaries
                 raw_json=parsed_response,
                 provider="gemini",
                 model="gemini-2.0-flash-exp",
@@ -133,15 +133,15 @@ class GeminiProvider:
             
         except Exception as e:
             elapsed_ms = int((time.time() - start_time) * 1000)
-            error_field = FieldItem(
-                key="error",
-                value=str(e),
-                confidence=0.0,
-                page=1
-            )
+            error_field = {
+                "key": "error",
+                "value": str(e),
+                "confidence": 0.0,
+                "page": 1
+            }
             return ExtractionResult(
                 file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
-                fields=[error_field.model_dump()],  # Convert FieldItem to dict
+                fields=[error_field],  # Already a dict
                 raw_json={"error": str(e)},
                 provider="gemini",
                 model="gemini-2.0-flash-exp",

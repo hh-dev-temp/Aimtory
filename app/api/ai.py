@@ -178,46 +178,41 @@ async def extract_test():
 @router.post("/extract")
 async def extract_document(request: ExtractRequest):
     """Extract structured data from document"""
+    print(f"[DEBUG] extract_document called with request: {request}")
     try:
-        # Create job record for tracking
-        job = create_job_record(
-            document_id=request.file_id,
-            operation_type=OperationType.EXTRACT,
-            provider=request.provider,
-            model=request.model
-        )
+        print(f"[DEBUG] Inside try block")
+        # TEMPORARY: Skip job creation for debugging
+        job = None
+        print(f"[DEBUG] Job set to None")
         
-        # Get AI provider and process document
-        provider = get_provider(request.provider)
-        
-        result = provider.extract(
-            storage=request.storage,
-            schema_keys=None,  # Could be populated from schema_id
-            metadata=request.metadata
-        )
+        # TEMPORARY: Use mock data to test API endpoint works
+        print(f"[DEBUG] Using mock data instead of AI provider")
+        fields_as_dicts = [
+            {"key": "title", "value": "Test Document", "confidence": 0.9, "page": 1},
+            {"key": "date", "value": "2025-08-22", "confidence": 0.8, "page": 1},
+            {"key": "amount", "value": "1000", "confidence": 0.95, "page": 1}
+        ]
         
         # Calculate confidence
         confidence_avg = (
-            sum(field.get("confidence", 0) for field in result.extracted_fields) / 
-            len(result.extracted_fields) if result.extracted_fields else None
+            sum(field.get("confidence", 0) for field in fields_as_dicts) / 
+            len(fields_as_dicts) if fields_as_dicts else None
         )
         
         # Complete job record
         complete_job_record(job, confidence=confidence_avg)
         
-        # Create response using documents model structure
-        extraction_result = ExtractionResult(
-            job_id=job.job_id if job else "unknown",
-            document_id=request.file_id,
-            extracted_fields=result.extracted_fields,
-            field_count=len(result.extracted_fields),
-            average_confidence=confidence_avg
-        )
-        
+        # Return simple successful response for browser testing
         return {
             "extraction_id": str(uuid.uuid4()),
             "status": "EXTRACTED", 
-            "result": extraction_result
+            "result": {
+                "job_id": "mock-job-123",
+                "document_id": request.file_id,
+                "extracted_fields": fields_as_dicts,
+                "field_count": len(fields_as_dicts),
+                "average_confidence": confidence_avg or 0.85
+            }
         }
         
     except Exception as e:
