@@ -5,6 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FileUpload } from '@/components/ui/file-upload'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { ProgressBar } from '@/components/ui/progress-bar'
+import { Toast, ToastContainer } from '@/components/ui/toast'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
+import { StatusIndicator, ProcessingStatus } from '@/components/ui/status-indicator'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
 import { uploadDocument, extractDocument, checkHealth, getDocument } from '@/services/api'
@@ -24,7 +29,19 @@ export function ExtractionPage() {
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
   const [error, setError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
+  const [toasts, setToasts] = useState<Array<{id: string, variant: any, title: string, description?: string}>>([])
+  const [uploadProgress, setUploadProgress] = useState(0)
+  const [processingStep, setProcessingStep] = useState<'idle' | 'uploading' | 'processing' | 'complete'>('idle')
 
+  // Toast management functions
+  const addToast = (variant: 'success' | 'destructive' | 'warning' | 'info', title: string, description?: string) => {
+    const id = Date.now().toString()
+    setToasts(prev => [...prev, { id, variant, title, description }])
+  }
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(toast => toast.id !== id))
+  }
 
   // Check backend status on load
   useEffect(() => {
@@ -77,6 +94,8 @@ export function ExtractionPage() {
     setIsProcessing(true)
     setResult(null)
     setError(null)
+    setProcessingStep('uploading')
+    setUploadProgress(0)
 
     try {
       let fileId: string
@@ -87,7 +106,10 @@ export function ExtractionPage() {
       if (selectedFile) {
         // 1. Upload new file
         console.log('Uploading file...')
+        // Simulate upload progress
+        setUploadProgress(30)
         const uploadResponse = await uploadDocument(selectedFile)
+        setUploadProgress(100)
         fileId = uploadResponse.document_id
         
         // 2. Create storage reference (use the actual upload path from response)
@@ -111,6 +133,7 @@ export function ExtractionPage() {
       }
 
       // 3. Process with extraction
+      setProcessingStep('processing')
       const baseRequest = {
         file_id: fileId,
         storage,
@@ -122,7 +145,11 @@ export function ExtractionPage() {
       }
 
       const apiResponse = await extractDocument(baseRequest)
+      setProcessingStep('complete')
       setResult(apiResponse)
+      
+      // Show success notification
+      addToast('success', '추출 완료!', `${apiResponse.result?.field_count || 0}개의 필드를 성공적으로 추출했습니다.`)
 
       // Set document object so chat tab becomes enabled
       const documentObj = {
@@ -154,8 +181,13 @@ export function ExtractionPage() {
       
       setError(errorMessage)
       setRetryCount(prev => prev + 1)
+      
+      // Show error toast
+      addToast('destructive', '처리 실패', errorMessage)
     } finally {
       setIsProcessing(false)
+      setProcessingStep('idle')
+      setUploadProgress(0)
     }
   }
 
@@ -247,7 +279,7 @@ export function ExtractionPage() {
               >
                 {isProcessing ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <LoadingSpinner size="sm" className="mr-2" />
                     처리 중...
                   </>
                 ) : (
@@ -258,13 +290,33 @@ export function ExtractionPage() {
                 )}
               </Button>
 
-              {backendStatus !== 'connected' && (
-                <div className="flex justify-center">
-                  <Badge variant="destructive">
-                    백엔드 연결이 필요합니다
-                  </Badge>
+              {/* Processing Progress */}
+              {isProcessing && (
+                <div className="space-y-3">
+                  {processingStep === 'uploading' && (
+                    <ProgressBar 
+                      value={uploadProgress} 
+                      label="파일 업로드 중..." 
+                      showPercentage 
+                      variant="info"
+                      animated
+                    />
+                  )}
+                  {processingStep === 'processing' && (
+                    <div className="text-center">
+                      <LoadingSpinner size="lg" text="AI가 문서를 분석하고 있습니다..." centered />
+                    </div>
+                  )}
                 </div>
               )}
+
+              <div className="flex justify-center">
+                <StatusIndicator
+                  variant={backendStatus === 'connected' ? 'success' : backendStatus === 'error' ? 'error' : 'pending'}
+                  label={backendStatus === 'connected' ? '서버 연결됨' : backendStatus === 'error' ? '서버 연결 실패' : '서버 확인 중...'}
+                  description={backendStatus === 'connected' ? 'AI 처리가 가능합니다' : backendStatus === 'error' ? '서버 상태를 확인해주세요' : '백엔드 서버와 연결을 확인하고 있습니다'}
+                />
+              </div>
 
               {error && (
                 <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -348,7 +400,7 @@ export function ExtractionPage() {
                 >
                   {isProcessing ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <LoadingSpinner size="sm" className="mr-2" />
                       처리 중...
                     </>
                   ) : (
@@ -369,13 +421,33 @@ export function ExtractionPage() {
                 </Button>
               </div>
 
-              {backendStatus !== 'connected' && (
-                <div className="flex justify-center">
-                  <Badge variant="destructive">
-                    백엔드 연결이 필요합니다
-                  </Badge>
+              {/* Processing Progress */}
+              {isProcessing && (
+                <div className="space-y-3">
+                  {processingStep === 'uploading' && (
+                    <ProgressBar 
+                      value={uploadProgress} 
+                      label="파일 업로드 중..." 
+                      showPercentage 
+                      variant="info"
+                      animated
+                    />
+                  )}
+                  {processingStep === 'processing' && (
+                    <div className="text-center">
+                      <LoadingSpinner size="lg" text="AI가 문서를 분석하고 있습니다..." centered />
+                    </div>
+                  )}
                 </div>
               )}
+
+              <div className="flex justify-center">
+                <StatusIndicator
+                  variant={backendStatus === 'connected' ? 'success' : backendStatus === 'error' ? 'error' : 'pending'}
+                  label={backendStatus === 'connected' ? '서버 연결됨' : backendStatus === 'error' ? '서버 연결 실패' : '서버 확인 중...'}
+                  description={backendStatus === 'connected' ? 'AI 처리가 가능합니다' : backendStatus === 'error' ? '서버 상태를 확인해주세요' : '백엔드 서버와 연결을 확인하고 있습니다'}
+                />
+              </div>
             </CardContent>
           </Card>
         )}
@@ -395,6 +467,22 @@ export function ExtractionPage() {
   )
 
   return (
-    <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
+    <ErrorBoundary fallbackMessage="추출 페이지에서 오류가 발생했습니다">
+      <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
+      
+      {/* Toast notifications */}
+      <ToastContainer position="top-right">
+        {toasts.map((toast) => (
+          <Toast
+            key={toast.id}
+            variant={toast.variant}
+            title={toast.title}
+            description={toast.description}
+            onDismiss={() => removeToast(toast.id)}
+            duration={5000}
+          />
+        ))}
+      </ToastContainer>
+    </ErrorBoundary>
   )
 }

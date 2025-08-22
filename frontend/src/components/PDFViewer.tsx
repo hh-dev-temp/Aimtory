@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card'
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw } from 'lucide-react'
 
 // Import API base URL for consistent server communication
-const API_BASE_URL = 'http://localhost:8000'
+const API_BASE_URL = 'http://localhost:8003'
 
 // Set up PDF.js worker - using local file matching react-pdf version
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'

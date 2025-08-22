@@ -6,6 +6,11 @@ import { FileUpload } from '@/components/ui/file-upload'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { ProgressBar } from '@/components/ui/progress-bar'
+import { Toast, ToastContainer } from '@/components/ui/toast'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
+import { StatusIndicator } from '@/components/ui/status-indicator'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
 import { uploadDocument, summarizeDocument, checkHealth, getDocument } from '@/services/api'
@@ -28,6 +33,19 @@ export function SummarizationPage() {
   const [summaryLength, setSummaryLength] = useState('m')
   const [summaryStyle, setSummaryStyle] = useState('formal')
   const [customStyleText, setCustomStyleText] = useState('')
+  
+  // UI state
+  const [toasts, setToasts] = useState<Array<{id: string, variant: any, title: string, description?: string}>>([])
+
+  // Toast management functions
+  const addToast = (variant: 'success' | 'destructive' | 'warning' | 'info', title: string, description?: string) => {
+    const id = Date.now().toString()
+    setToasts(prev => [...prev, { id, variant, title, description }])
+  }
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(toast => toast.id !== id))
+  }
 
   // Check backend status on load
   useEffect(() => {
@@ -255,7 +273,7 @@ export function SummarizationPage() {
               <Button 
                 className="w-full" 
                 size="lg"
-                disabled={isProcessing || backendStatus !== 'connected'}
+                disabled={isProcessing}
                 onClick={processDocument}
               >
                 {isProcessing ? (
@@ -352,7 +370,7 @@ export function SummarizationPage() {
                 <Button 
                   className="flex-1" 
                   size="lg"
-                  disabled={(!selectedFile && !document) || isProcessing || backendStatus !== 'connected'}
+                  disabled={(!selectedFile && !document) || isProcessing}
                   onClick={processDocument}
                 >
                   {isProcessing ? (
@@ -454,6 +472,22 @@ export function SummarizationPage() {
   )
 
   return (
-    <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
+    <ErrorBoundary fallbackMessage="요약 페이지에서 오류가 발생했습니다">
+      <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
+      
+      {/* Toast notifications */}
+      <ToastContainer position="top-right">
+        {toasts.map((toast) => (
+          <Toast
+            key={toast.id}
+            variant={toast.variant}
+            title={toast.title}
+            description={toast.description}
+            onDismiss={() => removeToast(toast.id)}
+            duration={5000}
+          />
+        ))}
+      </ToastContainer>
+    </ErrorBoundary>
   )
 }

@@ -7,7 +7,7 @@ import { Save, X, RotateCcw, Edit3 } from 'lucide-react'
 
 interface SummarizationResult {
   file_id: string
-  summary: string
+  summary_text: string
   confidence: number
   provider: string
   model: string
@@ -27,7 +27,7 @@ export function SummarizationResultsDisplay({
   style,
   onSummaryChange
 }: SummarizationResultsDisplayProps) {
-  const [editableSummary, setEditableSummary] = useState(result.summary)
+  const [editableSummary, setEditableSummary] = useState(result.summary_text || '')
   const [isEditing, setIsEditing] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
   const getLengthLabel = (length: string) => {
@@ -194,7 +194,7 @@ export function SummarizationResultsDisplay({
       {/* Summary Stats */}
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {editableSummary.split(' ').length} words • {editableSummary.split('\n').length} paragraphs
+          {editableSummary?.split(' ').length || 0} words • {editableSummary?.split('\n').length || 0} paragraphs
           {hasChanges && ' (edited)'}
         </span>
         <span>

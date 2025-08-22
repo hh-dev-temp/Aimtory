@@ -3,6 +3,20 @@ import { useState, useEffect } from 'react'
 import { checkHealth } from '@/services/api'
 import { Badge } from '@/components/ui/badge'
 
+/**
+ * Main navigation component for the Aimtory application.
+ * 
+ * Features:
+ * - Tab-based navigation between Extract, Summarize, and Tag pages
+ * - Real-time backend connection status monitoring
+ * - Active route highlighting
+ * - Bilingual labels (Korean/English)
+ * 
+ * The component automatically checks backend health on mount and displays
+ * connection status with colored indicators.
+ * 
+ * @returns Navigation bar with tabs and status indicator
+ */
 export function Navigation() {
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
   const location = useLocation()

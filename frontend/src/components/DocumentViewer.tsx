@@ -9,6 +9,23 @@ interface DocumentViewerProps {
   className?: string
 }
 
+/**
+ * Universal document viewer component that handles multiple file types.
+ * 
+ * Supports:
+ * - PDF files: Full PDF rendering with navigation
+ * - Image files: Display with zoom controls
+ * - Text files: Content preview with syntax highlighting
+ * - Unknown formats: Graceful fallback with file info
+ * 
+ * The component automatically detects file type from either the File object
+ * or the uploadPath and renders the appropriate viewer.
+ * 
+ * @param file - File object from file input
+ * @param uploadPath - Server path for uploaded files
+ * @param className - Additional CSS classes
+ * @returns Appropriate viewer component for the file type
+ */
 export function DocumentViewer({ file, uploadPath, className }: DocumentViewerProps) {
   const fileType = useMemo(() => {
     if (file) {
@@ -126,7 +143,16 @@ export function DocumentViewer({ file, uploadPath, className }: DocumentViewerPr
   )
 }
 
-// Text file viewer component
+/**
+ * Text file viewer component with content preview.
+ * 
+ * Reads and displays text file contents in a formatted view.
+ * Handles encoding detection and provides error states for unreadable files.
+ * 
+ * @param file - Text file to preview
+ * @param className - Additional CSS classes
+ * @returns Text content viewer with loading and error states
+ */
 function TextFileViewer({ file, className }: { file: File; className?: string }) {
   const [content, setContent] = useState<string>('')
   const [loading, setLoading] = useState(true)

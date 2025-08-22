@@ -201,7 +201,7 @@ export function TaggingPage() {
               <Button 
                 className="w-full" 
                 size="lg"
-                disabled={isProcessing || backendStatus !== 'connected'}
+                disabled={isProcessing}
                 onClick={processDocument}
               >
                 {isProcessing ? (
@@ -255,7 +255,7 @@ export function TaggingPage() {
                 <Button 
                   className="flex-1" 
                   size="lg"
-                  disabled={(!selectedFile && !document) || isProcessing || backendStatus !== 'connected'}
+                  disabled={(!selectedFile && !document) || isProcessing}
                   onClick={processDocument}
                 >
                   {isProcessing ? (
