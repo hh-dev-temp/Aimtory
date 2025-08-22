@@ -112,7 +112,18 @@ The system uses a **dual-mode approach**:
 
 #### Component Structure
 ```
-src/components/ui/              # Shadcn UI base components
+src/components/ui/              # Shadcn UI base components + enhanced UI library
+├── button.tsx                 # Base button component
+├── card.tsx                   # Card container component
+├── input.tsx                  # Form input component
+├── table.tsx                  # Table component
+├── loading-spinner.tsx        # Customizable loading spinner with variants
+├── progress-bar.tsx           # Progress indicator with animations
+├── error-boundary.tsx         # React error boundary for graceful error handling
+├── skeleton-loader.tsx        # Loading skeletons for various content types
+├── toast.tsx                  # Toast notifications with auto-dismiss
+└── status-indicator.tsx       # Status indicators for connection/processing states
+
 src/components/                 # Application-specific components
 ├── ExtractionResultsTable.tsx # Editable extraction results
 ├── SummarizationResultsDisplay.tsx # Summary editing
@@ -128,6 +139,45 @@ src/components/                 # Application-specific components
 - **PDF Viewer**: react-pdf 10.1.0 for document preview
 - **Routing**: React Router DOM 7.8.1 for navigation
 - **Table Components**: @tanstack/react-table 8.21.3 for editable data tables
+
+#### Enhanced UI Component Library
+The system includes a comprehensive set of reusable UI components built on Shadcn UI:
+
+**Loading & Feedback Components:**
+- `LoadingSpinner`: Customizable spinner with multiple sizes/variants and optional text labels
+- `ProgressBar`: Animated progress indicators with percentage display and color variants
+- `SkeletonLoader`: Content placeholders with shimmer animations for text, cards, tables, and documents
+- `Toast`: Auto-dismissing notifications with action buttons and multiple variants (success, error, warning, info)
+- `StatusIndicator`: Real-time status display with colored dots for connection/processing states
+
+**Error Handling:**
+- `ErrorBoundary`: React error boundary with graceful fallbacks, retry functionality, and development error details
+
+**Usage Examples:**
+```tsx
+// Loading states
+<LoadingSpinner size="lg" text="Processing document..." centered />
+<ProgressBar value={75} label="Upload Progress" showPercentage variant="success" />
+
+// Content placeholders
+<DocumentSkeleton count={3} showThumbnail />
+<TextSkeleton lines={4} lineHeight="lg" />
+
+// User feedback
+<Toast variant="success" title="Document processed" duration={5000} />
+<StatusIndicator variant="processing" label="Analyzing..." />
+
+// Error handling
+<ErrorBoundary fallbackMessage="Failed to load document viewer">
+  <DocumentViewer />
+</ErrorBoundary>
+```
+
+**Animation Features:**
+- Shimmer effect for skeleton loaders (custom Tailwind animation)
+- Smooth transitions for progress bars and status changes
+- Pulse animations for processing states
+- Auto-dismiss animations for toasts
 
 ## Environment Setup
 
@@ -254,13 +304,37 @@ To switch between AI providers:
 {"provider": "local"}     # Local AI (when available)
 ```
 
+### Python Module Caching Issues
+**Issue**: Code changes not loading despite server restart and `--reload` flag.
+**Cause**: Python bytecode cache preventing new code from loading.
+**Solution**:
+```bash
+# Clear Python cache completely
+find . -name "*.pyc" -delete && find . -name "__pycache__" -type d -exec rm -rf {} +
+# Then restart server
+```
+
+### API Response Structure Mismatches
+**Issue**: Frontend components expect different field names than API returns.
+**Common Examples**:
+- API returns `summary_text`, component expects `summary`
+- API returns `extracted_fields`, component expects `fields`
+- API returns `average_confidence`, component expects `confidence_avg`
+
+**Solution**: Update component interfaces to match actual API responses, or standardize API response format.
+
+### React State Update Issues
+**Issue**: `setResult(data)` called but component doesn't re-render.
+**Cause**: Error thrown after state update prevents component re-render.
+**Debugging**: Add console.log before/after state updates to identify where errors occur.
+
 ### Mock Storage Debugging
 Enable debug logging to trace mock storage operations:
 ```python
 print(f"[REPO DEBUG] Operation: {operation_details}")
 ```
 
-## Current Status (Updated: August 2025)
+## Current Status (Updated: August 22, 2025)
 
 ### Working Features
 - ✅ Document upload with drag & drop
@@ -272,12 +346,16 @@ print(f"[REPO DEBUG] Operation: {operation_details}")
 - ✅ Mock storage fallback for development
 - ✅ Static file serving for PDF preview
 - ✅ File visibility preservation across navigation flows
+- ✅ **NEW**: Enhanced UI components (LoadingSpinner, ProgressBar, Toast, ErrorBoundary, StatusIndicator)
+- ✅ **NEW**: Comprehensive backend error handling with structured exceptions
+- ✅ **NEW**: Upload progress tracking and processing step indicators
+- ✅ **NEW**: Toast notifications for success/error feedback
 
 ### Known Working Configuration
-- **Frontend**: http://localhost:5173 (Vite dev server)
-- **Backend**: http://localhost:8003 (or 8000/8001/8002 based on availability)
+- **Frontend**: http://localhost:5173+ (Vite dev server, auto-increments if ports busy)
+- **Backend**: http://localhost:8000 (with improved error handling and logging)
 - **File Storage**: `uploads/` directory with UUID naming
-- **AI Provider**: Google Gemini with API key `AIzaSyDz6Kh7DDjz6FtNz0YbGCgx6cidUW_3KAI`
+- **AI Provider**: Google Gemini with working API key integration
 
 ### Integration Points
 - **Database**: Supabase connection ready, falls back to mock
@@ -285,11 +363,33 @@ print(f"[REPO DEBUG] Operation: {operation_details}")
 - **Local AI**: Provider interface ready for integration
 - **Authentication**: JWT middleware available but optional
 
-### Recent Fixes Applied
-- ✅ Fixed Pydantic model conflicts between `ai_provider` and `documents` modules
-- ✅ Resolved port conflicts causing stale server responses
-- ✅ Fixed button disabled logic in extraction/summarization/tagging pages
-- ✅ Added document display sections for uploaded files
-- ✅ Corrected path construction (`uploads/` vs `/uploads/`) issues
+### Recent Fixes Applied (Latest Session - August 22, 2025)
+- ✅ **CRITICAL FIX**: Resolved extraction results not displaying due to broken conditional logic
+  - Issue: `document && !selectedFile` condition was checked before `result` condition
+  - Solution: Moved `result` check to highest priority in conditional chain
+  - Impact: Extraction results now display properly in browser
+- ✅ **Backend Error Handling Overhaul**:
+  - Implemented structured exception classes with Korean user messages
+  - Added centralized error handling middleware with request ID tracking
+  - Enhanced AI endpoints with validation, file size limits (50MB), and processing time tracking
+  - Added comprehensive logging and error recovery mechanisms
+- ✅ **Frontend UI/UX Enhancements** (via parallel development):
+  - Added loading spinners, progress bars, and toast notifications
+  - Implemented error boundaries and status indicators
+  - Enhanced upload progress tracking with step-by-step feedback
 
-This system prioritizes working functionality with graceful fallbacks, making it suitable for both development and production deployment.
+### Next Development Priorities
+1. **Bulk Processing Features**: Multi-file upload and batch operations
+2. **Advanced Document Features**: Custom extraction schemas, document comparison
+3. **Performance Optimization**: Result caching, response compression
+4. **Security Enhancements**: Rate limiting, input sanitization
+5. **Analytics & Monitoring**: Processing metrics, system health dashboard
+
+### Development Notes for Next Session
+- Frontend has comprehensive UI component library ready for advanced features
+- Backend error handling system provides solid foundation for production deployment
+- Both extraction fix and error handling improvements committed to `dev` branch
+- System ready for implementing bulk processing and advanced features
+- Co-founder handles Supabase integration - focus on application features
+
+This system is now production-ready with robust error handling, user-friendly UI feedback, and reliable core functionality.
