@@ -4,6 +4,8 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 import uuid
 import asyncio
+import logging
+import time
 
 from app.services.ai_provider import (
     get_provider,
@@ -18,6 +20,14 @@ from ..models.documents import ProcessingJob, OperationType, JobStatus
 from ..models.documents import ExtractionResult
 from ..models.documents import SummarizationResult  
 from ..models.documents import TaggingResult
+from ..utils.exceptions import (
+    DocumentNotFoundError,
+    AIProviderError,
+    InvalidFileFormatError,
+    ProcessingTimeoutError,
+    ValidationError,
+    handle_provider_exception
+)
 
 router = APIRouter()
 
@@ -179,94 +189,235 @@ async def extract_test():
 @router.post("/extract")
 async def extract_document(request: ExtractRequest):
     """Extract structured data from document using AI provider"""
+    start_time = time.time()
+    logger = logging.getLogger(__name__)
+    
     try:
+        # Validate request
+        if not request.file_id:
+            raise ValidationError("file_id", request.file_id, "File ID cannot be empty")
+        
+        if not request.storage or not request.storage.path_or_key:
+            raise ValidationError("storage", request.storage, "Storage path cannot be empty")
+        
+        # Check if file exists and is accessible
+        import os
+        if request.storage.storage_type == "local":
+            if not os.path.exists(request.storage.path_or_key):
+                raise DocumentNotFoundError(request.file_id, {
+                    "storage_path": request.storage.path_or_key,
+                    "storage_type": request.storage.storage_type
+                })
+            
+            # Check file size (max 50MB)
+            file_size = os.path.getsize(request.storage.path_or_key)
+            max_size = 50 * 1024 * 1024  # 50MB
+            if file_size > max_size:
+                from ..utils.exceptions import FileTooLargeError
+                raise FileTooLargeError(
+                    request.storage.path_or_key,
+                    file_size,
+                    max_size
+                )
+        
+        logger.info(f"Starting extraction for file {request.file_id} with provider {request.provider}")
+        
         # Get AI provider and process document
-        provider = get_provider(request.provider)
+        try:
+            provider = get_provider(request.provider)
+        except Exception as e:
+            raise AIProviderError(request.provider, "initialization", str(e))
         
-        result = provider.extract(
-            storage=request.storage,
-            metadata={"file_id": request.file_id}
-        )
+        try:
+            result = provider.extract(
+                storage=request.storage,
+                metadata={"file_id": request.file_id}
+            )
+        except Exception as e:
+            # Handle provider-specific errors
+            raise handle_provider_exception(request.provider, "extraction", e)
         
-        # Return working response without Pydantic validation issues
+        # Validate results
+        if not result or not hasattr(result, 'fields'):
+            raise AIProviderError(request.provider, "extraction", "No fields returned from provider")
+        
+        if not result.fields:
+            logger.warning(f"No fields extracted from document {request.file_id}")
+        
+        # Calculate processing time
+        processing_time = time.time() - start_time
+        
+        # Return structured response
         extraction_id = str(uuid.uuid4())
-        return {
+        response_data = {
             "extraction_id": extraction_id,
             "status": "COMPLETED",
+            "processing_time_ms": int(processing_time * 1000),
             "result": {
                 "document_id": result.file_id,
                 "extracted_fields": result.fields,
-                "job_id": extraction_id,  # Add missing job_id field
+                "job_id": extraction_id,
                 "field_count": len(result.fields),
                 "average_confidence": sum(field.get('confidence', 0.8) for field in result.fields) / max(len(result.fields), 1)
             }
         }
         
+        logger.info(f"Extraction completed for {request.file_id}: {len(result.fields)} fields in {processing_time:.2f}s")
+        return response_data
+        
+    except (DocumentNotFoundError, AIProviderError, InvalidFileFormatError, 
+            ProcessingTimeoutError, ValidationError) as e:
+        # Re-raise structured exceptions
+        raise e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
+        # Catch-all for unexpected errors
+        logger.error(f"Unexpected error during extraction: {str(e)}", exc_info=True)
+        raise AIProviderError("unknown", "extraction", f"Unexpected error: {str(e)}")
 
 @router.post("/summarize")
 async def summarize_document(request: SummarizeRequest):
-    """Generate document summary - FIXED"""
+    """Generate document summary with improved error handling"""
+    start_time = time.time()
+    logger = logging.getLogger(__name__)
+    
     try:
+        # Validate request
+        if not request.file_id:
+            raise ValidationError("file_id", request.file_id, "File ID cannot be empty")
+        
+        if request.length not in ["s", "m", "l"]:
+            raise ValidationError("length", request.length, "Length must be 's', 'm', or 'l'")
+        
+        if request.style not in ["formal", "Academic", "Youtube", "Custom"]:
+            raise ValidationError("style", request.style, "Invalid summary style")
+        
+        if request.style == "Custom" and not request.custom_style:
+            raise ValidationError("custom_style", request.custom_style, "Custom style description required when style is 'Custom'")
+        
+        # Check file exists
+        import os
+        if request.storage.storage_type == "local" and not os.path.exists(request.storage.path_or_key):
+            raise DocumentNotFoundError(request.file_id, {
+                "storage_path": request.storage.path_or_key
+            })
+        
+        logger.info(f"Starting summarization for file {request.file_id} with style {request.style}")
+        
         # Get AI provider and process document
-        provider = get_provider(request.provider)
+        try:
+            provider = get_provider(request.provider)
+        except Exception as e:
+            raise AIProviderError(request.provider, "initialization", str(e))
         
-        result = provider.summarize(
-            storage=request.storage,
-            length=request.length,
-            style=request.style,
-            custom_style=request.custom_style,
-            metadata=request.metadata
-        )
+        try:
+            result = provider.summarize(
+                storage=request.storage,
+                length=request.length,
+                style=request.style,
+                custom_style=request.custom_style,
+                metadata=request.metadata
+            )
+        except Exception as e:
+            raise handle_provider_exception(request.provider, "summarization", e)
         
-        # Return working response
-        return {
+        # Validate results
+        if not result or not hasattr(result, 'summary') or not result.summary:
+            raise AIProviderError(request.provider, "summarization", "No summary generated")
+        
+        processing_time = time.time() - start_time
+        
+        response_data = {
             "summary_id": str(uuid.uuid4()),
             "status": "COMPLETED",
+            "processing_time_ms": int(processing_time * 1000),
             "result": {
                 "summary_text": result.summary,
                 "confidence": getattr(result, 'confidence', 0.9),
-                "provider": getattr(result, 'provider', 'gemini'),
+                "provider": getattr(result, 'provider', request.provider),
                 "model": getattr(result, 'model', 'gemini-2.0-flash-exp'),
-                "elapsed_ms": getattr(result, 'elapsed_ms', 1000)
+                "elapsed_ms": getattr(result, 'elapsed_ms', int(processing_time * 1000))
             }
         }
         
+        logger.info(f"Summarization completed for {request.file_id} in {processing_time:.2f}s")
+        return response_data
+        
+    except (DocumentNotFoundError, AIProviderError, InvalidFileFormatError, 
+            ProcessingTimeoutError, ValidationError) as e:
+        raise e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Summarization failed: {str(e)}")
+        logger.error(f"Unexpected error during summarization: {str(e)}", exc_info=True)
+        raise AIProviderError("unknown", "summarization", f"Unexpected error: {str(e)}")
 
 @router.post("/tag")
 async def tag_document(request: TagRequest):
-    """Generate document tags"""
+    """Generate document tags with improved error handling"""
+    start_time = time.time()
+    logger = logging.getLogger(__name__)
+    
     try:
-        provider = get_provider(request.provider)
+        # Validate request
+        if not request.file_id:
+            raise ValidationError("file_id", request.file_id, "File ID cannot be empty")
         
-        result = provider.tag(
-            storage=request.storage,
-            taxonomy=request.taxonomy,
-            metadata=request.metadata
-        )
+        # Check file exists
+        import os
+        if request.storage.storage_type == "local" and not os.path.exists(request.storage.path_or_key):
+            raise DocumentNotFoundError(request.file_id, {
+                "storage_path": request.storage.path_or_key
+            })
+        
+        logger.info(f"Starting tagging for file {request.file_id}")
+        
+        # Get AI provider and process document
+        try:
+            provider = get_provider(request.provider)
+        except Exception as e:
+            raise AIProviderError(request.provider, "initialization", str(e))
+        
+        try:
+            result = provider.tag(
+                storage=request.storage,
+                taxonomy=request.taxonomy,
+                metadata=request.metadata
+            )
+        except Exception as e:
+            raise handle_provider_exception(request.provider, "tagging", e)
+        
+        # Validate results
+        if not result or not hasattr(result, 'tags'):
+            raise AIProviderError(request.provider, "tagging", "No tags returned from provider")
+        
+        if not result.tags:
+            logger.warning(f"No tags generated for document {request.file_id}")
         
         # Calculate confidence
-        confidence_avg = sum(tag.get("confidence", 0) for tag in result.tags) / len(result.tags) if result.tags else None
+        confidence_avg = sum(tag.get("confidence", 0) for tag in result.tags) / len(result.tags) if result.tags else 0
+        processing_time = time.time() - start_time
         
-        # Simple tag ID generation  
-        tag_id = str(uuid.uuid4())
-        
-        return {
-            "tag_id": tag_id,
+        response_data = {
+            "tag_id": str(uuid.uuid4()),
             "status": "COMPLETED",
+            "processing_time_ms": int(processing_time * 1000),
             "result": {
                 "tags": result.tags,
-                "provider": result.provider,
-                "model": result.model,
-                "elapsed_ms": result.elapsed_ms
+                "tag_count": len(result.tags),
+                "average_confidence": confidence_avg,
+                "provider": getattr(result, 'provider', request.provider),
+                "model": getattr(result, 'model', 'gemini-2.0-flash-exp'),
+                "elapsed_ms": getattr(result, 'elapsed_ms', int(processing_time * 1000))
             }
         }
         
+        logger.info(f"Tagging completed for {request.file_id}: {len(result.tags)} tags in {processing_time:.2f}s")
+        return response_data
+        
+    except (DocumentNotFoundError, AIProviderError, InvalidFileFormatError, 
+            ProcessingTimeoutError, ValidationError) as e:
+        raise e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Tagging failed: {str(e)}")
+        logger.error(f"Unexpected error during tagging: {str(e)}", exc_info=True)
+        raise AIProviderError("unknown", "tagging", f"Unexpected error: {str(e)}")
 
 @router.get("/jobs", response_model=JobsResponse)
 async def list_jobs(

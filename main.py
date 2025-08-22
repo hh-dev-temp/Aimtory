@@ -17,6 +17,7 @@ from app.api.chat import router as chat_router
 from app.api.api_keys import router as api_keys_router
 from app.database.connection import db_manager
 from app.middleware.api_auth import OptionalAPIKeyMiddleware
+from app.middleware.error_handler import setup_error_handlers
 
 app = FastAPI(
     title="Aimtory Document AI API",
@@ -82,12 +83,8 @@ async def health_check():
         "service": "aimtory-document-ai"
     }
 
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request, exc):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"error": exc.detail, "timestamp": datetime.utcnow().isoformat()}
-    )
+# Setup centralized error handling
+setup_error_handlers(app)
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8000))
