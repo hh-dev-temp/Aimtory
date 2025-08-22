@@ -24,6 +24,14 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Force static files mounting immediately
+uploads_dir = "uploads"  # Use relative path
+if os.path.exists(uploads_dir):
+    app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
+    print(f"SUCCESS: MOUNTED static files: {uploads_dir} -> /uploads")
+else:
+    print(f"ERROR: uploads directory not found at {uploads_dir}")
+
 # Initialize database connection on startup
 @app.on_event("startup")
 async def startup_event():
@@ -56,25 +64,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static files for uploaded documents BEFORE including routers
-uploads_dir = os.path.join(os.getcwd(), "uploads")
-print(f"DEBUG: Current working directory: {os.getcwd()}")
-print(f"DEBUG: Uploads directory path: {uploads_dir}")
-print(f"DEBUG: Uploads directory exists: {os.path.exists(uploads_dir)}")
-
-if os.path.exists(uploads_dir):
-    app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
-    print(f"SUCCESS: Mounted static files: {uploads_dir} -> /uploads")
-else:
-    print(f"ERROR: Uploads directory does not exist at: {uploads_dir}")
-    # Try alternative path
-    alt_uploads_dir = "uploads"
-    print(f"DEBUG: Trying alternative path: {alt_uploads_dir}")
-    if os.path.exists(alt_uploads_dir):
-        app.mount("/uploads", StaticFiles(directory=alt_uploads_dir), name="uploads")
-        print(f"SUCCESS: Mounted static files with alternative path: {alt_uploads_dir} -> /uploads")
-    else:
-        print(f"ERROR: Alternative uploads directory also does not exist")
+# Static files already mounted above
 
 # Include routers
 app.include_router(api_keys_router, prefix="/api/api-keys", tags=["API Keys"])
