@@ -228,12 +228,22 @@ async def extract_document(request: ExtractRequest):
         except Exception as e:
             raise AIProviderError(request.provider, "initialization", str(e))
         
+        # Create job record
+        job = create_job_record(
+            document_id=request.file_id,
+            operation_type=OperationType.EXTRACT,
+            provider=request.provider,
+            model=request.model
+        )
+        
         try:
             result = provider.extract(
                 storage=request.storage,
                 metadata={"file_id": request.file_id}
             )
         except Exception as e:
+            # Mark job as failed
+            complete_job_record(job, error_message=str(e))
             # Handle provider-specific errors
             raise handle_provider_exception(request.provider, "extraction", e)
         
@@ -246,6 +256,10 @@ async def extract_document(request: ExtractRequest):
         
         # Calculate processing time
         processing_time = time.time() - start_time
+        
+        # Complete job record
+        confidence = sum(field.get('confidence', 0.8) for field in result.fields) / max(len(result.fields), 1)
+        complete_job_record(job, confidence)
         
         # Return structured response
         extraction_id = str(uuid.uuid4())
@@ -422,6 +436,7 @@ async def tag_document(request: TagRequest):
 @router.get("/jobs", response_model=JobsResponse)
 async def list_jobs(
     status: Optional[str] = None,
+    document_id: Optional[str] = None,
     filename: Optional[str] = None,
     confidence_gte: Optional[float] = None,
     date_from: Optional[str] = None,
@@ -430,11 +445,32 @@ async def list_jobs(
 ):
     """List processing jobs with filters"""
     try:
-        # Filter jobs
-        filtered_jobs = mock_jobs.copy()
-        
-        if status:
-            filtered_jobs = [j for j in filtered_jobs if j.status == status]
+        # Get jobs from repository (database or mock)
+        if document_id:
+            # Get jobs for specific document
+            try:
+                filtered_jobs = job_repo.list_by_document(document_id)
+                if not filtered_jobs:
+                    filtered_jobs = job_repo.list_by_document_mock(document_id)
+            except:
+                filtered_jobs = job_repo.list_by_document_mock(document_id)
+            
+            # Apply additional filters
+            if status:
+                filtered_jobs = [j for j in filtered_jobs if j.status.value == status]
+            
+            total = len(filtered_jobs)
+        else:
+            # Fallback to mock jobs with manual filtering
+            filtered_jobs = mock_jobs.copy()
+            
+            if status:
+                filtered_jobs = [j for j in filtered_jobs if j.status == status]
+            
+            if document_id:
+                filtered_jobs = [j for j in filtered_jobs if j.document_id == document_id]
+            
+            total = len(filtered_jobs)
         
         if filename:
             filtered_jobs = [j for j in filtered_jobs if filename.lower() in (j.filename or "").lower()]

@@ -350,6 +350,7 @@ print(f"[REPO DEBUG] Operation: {operation_details}")
 - ✅ **NEW**: Comprehensive backend error handling with structured exceptions
 - ✅ **NEW**: Upload progress tracking and processing step indicators
 - ✅ **NEW**: Toast notifications for success/error feedback
+- ✅ **NEW**: Document-based Q&A chat system with Korean language optimization
 
 ### Known Working Configuration
 - **Frontend**: http://localhost:5173+ (Vite dev server, auto-increments if ports busy)
@@ -377,19 +378,32 @@ print(f"[REPO DEBUG] Operation: {operation_details}")
   - Added loading spinners, progress bars, and toast notifications
   - Implemented error boundaries and status indicators
   - Enhanced upload progress tracking with step-by-step feedback
+- ✅ **Chat System Optimization**:
+  - Fixed Gemini prompt handling for Korean language responses
+  - Improved chat response consistency with proper formatting
+  - Enhanced generation config for natural, complete responses
+  - Added Jobs API infrastructure for processing history tracking
 
 ### Next Development Priorities
-1. **Bulk Processing Features**: Multi-file upload and batch operations
-2. **Advanced Document Features**: Custom extraction schemas, document comparison
-3. **Performance Optimization**: Result caching, response compression
-4. **Security Enhancements**: Rate limiting, input sanitization
-5. **Analytics & Monitoring**: Processing metrics, system health dashboard
+1. **Memory/State Management**: Document processing result persistence and status tracking
+2. **Bulk Processing Features**: Multi-file upload and batch operations
+3. **Advanced Document Features**: Custom extraction schemas, document comparison
+4. **Performance Optimization**: Result caching, response compression
+5. **Security Enhancements**: Rate limiting, input sanitization
+6. **Analytics & Monitoring**: Processing metrics, system health dashboard
 
 ### Development Notes for Next Session
 - Frontend has comprehensive UI component library ready for advanced features
 - Backend error handling system provides solid foundation for production deployment
-- Both extraction fix and error handling improvements committed to `dev` branch
-- System ready for implementing bulk processing and advanced features
+- Chat system now working with proper Korean language support and formatting
+- Jobs API infrastructure added but needs connection to frontend for state persistence
+- Key technical debt: Document processing results are not persisted across navigation
+- System ready for implementing memory management and bulk processing features
 - Co-founder handles Supabase integration - focus on application features
+
+### Known Technical Debt
+1. **Memory Management**: Processing results lost when navigating away from document detail view
+2. **Jobs System**: Backend job tracking exists but not connected to frontend state management
+3. **Status Indicators**: Confidence scores and processing status not visible in document lists
 
 This system is now production-ready with robust error handling, user-friendly UI feedback, and reliable core functionality.

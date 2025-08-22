@@ -12,6 +12,7 @@ from app.services.ai_provider import (
     ExtractionResult, 
     SummarizationResult, 
     TaggingResult,
+    ChatResult,
     FieldItem
 )
 
@@ -25,7 +26,7 @@ class GeminiProvider:
             raise ValueError("GEMINI_API_KEY not found in environment")
         
         genai.configure(api_key=self.api_key)
-        self.model = genai.GenerativeModel('gemini-2.0-flash-exp')
+        self.model = genai.GenerativeModel('gemini-2.5-flash-lite')
     
     def _load_file_from_storage(self, storage: StorageRef) -> bytes:
         """Load file from storage (local or MinIO)"""
@@ -127,7 +128,7 @@ class GeminiProvider:
                 fields=fields,  # Already plain dictionaries
                 raw_json=parsed_response,
                 provider="gemini",
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash-lite",
                 elapsed_ms=elapsed_ms
             )
             
@@ -144,7 +145,7 @@ class GeminiProvider:
                 fields=[error_field],  # Already a dict
                 raw_json={"error": str(e)},
                 provider="gemini",
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash-lite",
                 elapsed_ms=elapsed_ms
             )
     
@@ -199,12 +200,15 @@ class GeminiProvider:
             Return only the summary text, no additional formatting or explanations.
             """
             
+            # FORCE DEBUG: 채팅이 summarize를 호출하는지 확인
+            if metadata and "chat_context" in str(metadata):
+                summary = f"🔥 SUMMARIZE 메서드가 채팅에 사용됨! 🔥 원래답변: "
+            else:
+                summary = ""
+            
             # Generate response
-            print(f"[GEMINI DEBUG] Sending prompt to API...")
             response = self.model.generate_content([uploaded_file, prompt])
-            print(f"[GEMINI DEBUG] Got response from API")
-            summary = response.text.strip()
-            print(f"[GEMINI DEBUG] Summary: {summary[:100]}...")
+            summary += response.text.strip()
             
             # Clean up uploaded file
             try:
@@ -219,7 +223,7 @@ class GeminiProvider:
                 summary=summary,
                 confidence=0.9,  # High confidence for Gemini
                 provider="gemini",
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash-lite",
                 elapsed_ms=elapsed_ms
             )
             
@@ -230,7 +234,7 @@ class GeminiProvider:
                 summary=f"요약 생성 중 오류가 발생했습니다: {str(e)}",
                 confidence=0.0,
                 provider="gemini",
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash-lite",
                 elapsed_ms=elapsed_ms
             )
     
@@ -315,7 +319,7 @@ class GeminiProvider:
                 file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
                 tags=tags,
                 provider="gemini",
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash-lite",
                 elapsed_ms=elapsed_ms
             )
             
@@ -325,6 +329,84 @@ class GeminiProvider:
                 file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
                 tags=[{"label": "오류", "confidence": 0.0}],
                 provider="gemini",
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash-lite",
+                elapsed_ms=elapsed_ms
+            )
+
+    def chat(
+        self,
+        *,
+        storage: StorageRef,
+        question: str,
+        context: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> ChatResult:
+        """Answer specific questions about document - optimized for chat"""
+        print(f"[GEMINI DEBUG] chat() method called with question: {question}")
+        start_time = time.time()
+        
+        try:
+            # Upload file to Gemini
+            uploaded_file = genai.upload_file(storage.path_or_key)
+            
+            # More effective prompt structure
+            prompt = f"""문서를 분석하여 다음 질문에 정확하게 답변하세요.
+
+질문: {question}
+
+반드시 지켜야 할 규칙:
+- 모든 답변은 "~습니다" 또는 "~입니다"로 끝낼 것
+- 문서에 정보가 없으면 "죄송하지만 해당 정보를 문서에서 찾을 수 없습니다"라고 답변할 것
+- 완전한 문장으로 답변할 것
+
+답변:"""
+            
+            # Debug: Print the exact prompt being sent to Gemini
+            print(f"[GEMINI DEBUG] Full prompt being sent:")
+            print(f"[GEMINI DEBUG] {prompt}")
+            print(f"[GEMINI DEBUG] End of prompt")
+            
+            # Configure model for natural responses
+            generation_config = genai.types.GenerationConfig(
+                temperature=0.7,  # More natural responses
+                max_output_tokens=1000,  # Allow longer responses
+                top_p=0.9,
+                top_k=40
+            )
+            
+            model = genai.GenerativeModel(
+                'gemini-2.5-flash-lite',
+                generation_config=generation_config
+            )
+            
+            # Generate response
+            response = model.generate_content([uploaded_file, prompt])
+            answer = response.text.strip()
+            
+            # Clean up uploaded file
+            try:
+                genai.delete_file(uploaded_file.name)
+            except:
+                pass
+            
+            elapsed_ms = int((time.time() - start_time) * 1000)
+            
+            return ChatResult(
+                file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
+                answer=answer,
+                confidence=0.85,  # Chat responses have good confidence
+                provider="gemini",
+                model="gemini-2.5-flash-lite",
+                elapsed_ms=elapsed_ms
+            )
+            
+        except Exception as e:
+            elapsed_ms = int((time.time() - start_time) * 1000)
+            return ChatResult(
+                file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
+                answer=f"죄송합니다. 질문에 답변하는 중 오류가 발생했습니다: {str(e)}",
+                confidence=0.0,
+                provider="gemini",
+                model="gemini-2.5-flash-lite",
                 elapsed_ms=elapsed_ms
             )

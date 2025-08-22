@@ -1,10 +1,14 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'http://localhost:8003'
+const API_BASE_URL = 'http://localhost:8000'
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 60000, // 60 seconds for AI processing
+  headers: {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Accept': 'application/json; charset=utf-8'
+  }
 })
 
 // Types
@@ -100,7 +104,10 @@ export interface DocumentInfo {
   summary_status?: string
   tagging_status?: string
   confidence_avg?: number
-  tags_preview: string[]
+  extraction_confidence?: number
+  summary_confidence?: number
+  tagging_confidence?: number
+  tags_preview?: string[]
 }
 
 export interface DocumentListResponse {
@@ -192,4 +199,49 @@ export const sendChatMessage = async (sessionId: string, message: string): Promi
 export const deleteChatSession = async (sessionId: string) => {
   const response = await api.delete(`/api/chat/sessions/${sessionId}`)
   return response.data
+}
+
+// Jobs API - for processing history and state management
+export interface ProcessingJob {
+  job_id: string
+  document_id: string
+  operation_type: 'extract' | 'summarize' | 'tag'
+  status: 'pending' | 'in_progress' | 'completed' | 'failed'
+  provider: string
+  model?: string
+  confidence_avg?: number
+  started_at: string
+  completed_at?: string
+  processing_duration?: number
+  error_message?: string
+}
+
+export interface JobsResponse {
+  jobs: ProcessingJob[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export const getJobsByDocument = async (documentId: string): Promise<JobsResponse> => {
+  const response = await api.get(`/api/ai/jobs?document_id=${documentId}`)
+  return response.data
+}
+
+export const getLatestJobsByDocument = async (documentId: string): Promise<ProcessingJob[]> => {
+  const response = await getJobsByDocument(documentId)
+  
+  // Group by operation_type and get the latest completed job for each
+  const latestJobs: { [key: string]: ProcessingJob } = {}
+  
+  response.jobs
+    .filter(job => job.status === 'completed')
+    .forEach(job => {
+      const existing = latestJobs[job.operation_type]
+      if (!existing || new Date(job.completed_at!) > new Date(existing.completed_at!)) {
+        latestJobs[job.operation_type] = job
+      }
+    })
+  
+  return Object.values(latestJobs)
 }
