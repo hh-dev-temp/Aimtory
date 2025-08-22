@@ -21,12 +21,11 @@ interface ExtractionField {
 }
 
 interface ExtractionResult {
-  file_id: string
-  fields: ExtractionField[]
-  raw_json: Record<string, any>
-  provider: string
-  model: string
-  elapsed_ms: number
+  document_id: string
+  extracted_fields: ExtractionField[]
+  job_id?: string  // Make optional to prevent crashes
+  field_count: number
+  average_confidence: number
 }
 
 interface ExtractionResultsTableProps {
@@ -34,8 +33,25 @@ interface ExtractionResultsTableProps {
   onFieldsChange?: (fields: ExtractionField[]) => void
 }
 
+/**
+ * Interactive table component for displaying and editing extracted document fields.
+ * 
+ * Features:
+ * - Inline editing: Click any cell to edit key/value pairs
+ * - Confidence indicators: Color-coded badges showing AI confidence levels
+ * - Field management: Add new fields, delete existing ones
+ * - Change tracking: Visual indicators for unsaved modifications
+ * - Data export: Real-time updates via callback for parent components
+ * 
+ * The component maintains local state for editing and propagates changes
+ * to parent components through the onFieldsChange callback.
+ * 
+ * @param result - Extraction result containing fields and metadata
+ * @param onFieldsChange - Callback fired when fields are modified
+ * @returns Interactive editable table with field management controls
+ */
 export function ExtractionResultsTable({ result, onFieldsChange }: ExtractionResultsTableProps) {
-  const [editableFields, setEditableFields] = useState<ExtractionField[]>(result.fields || [])
+  const [editableFields, setEditableFields] = useState<ExtractionField[]>(result.extracted_fields || [])
   const [editingCell, setEditingCell] = useState<{ index: number; field: 'key' | 'value' } | null>(null)
   const [hasChanges, setHasChanges] = useState(false)
   const getConfidenceColor = (confidence?: number) => {
@@ -78,10 +94,10 @@ export function ExtractionResultsTable({ result, onFieldsChange }: ExtractionRes
   }
 
   const resetFields = () => {
-    setEditableFields(result.fields || [])
+    setEditableFields(result.extracted_fields || [])
     setHasChanges(false)
     setEditingCell(null)
-    onFieldsChange?.(result.fields || [])
+    onFieldsChange?.(result.extracted_fields || [])
   }
 
   const saveChanges = () => {
@@ -129,13 +145,13 @@ export function ExtractionResultsTable({ result, onFieldsChange }: ExtractionRes
             )}
           </div>
           
-          {/* Provider Info */}
+          {/* Extraction Info */}
           <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-            <span>Provider: {result.provider}</span>
+            <span>Fields: {result.field_count}</span>
             <span>•</span>
-            <span>Model: {result.model}</span>
+            <span>Avg Confidence: {(result.average_confidence * 100).toFixed(1)}%</span>
             <span>•</span>
-            <span>Time: {result.elapsed_ms}ms</span>
+            <span>Document: {result.document_id}</span>
           </div>
         </div>
       </div>

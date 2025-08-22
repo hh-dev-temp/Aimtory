@@ -25,6 +25,7 @@ export function ExtractionPage() {
   const [error, setError] = useState<string | null>(null)
   const [retryCount, setRetryCount] = useState(0)
 
+
   // Check backend status on load
   useEffect(() => {
     checkHealth()
@@ -120,10 +121,8 @@ export function ExtractionPage() {
         }
       }
 
-      console.log('Processing with extraction...')
       const apiResponse = await extractDocument(baseRequest)
       setResult(apiResponse)
-      console.log('Processing complete:', apiResponse)
 
       // Set document object so chat tab becomes enabled
       const documentObj = {
@@ -135,7 +134,7 @@ export function ExtractionPage() {
         extraction_status: 'COMPLETED',
         summary_status: 'NOT_STARTED',
         tagging_status: 'NOT_STARTED',
-        confidence_avg: apiResponse.result?.confidence_avg,
+        confidence_avg: apiResponse.result?.average_confidence,
         tags_preview: []
       }
       setDocument(documentObj)
@@ -179,8 +178,43 @@ export function ExtractionPage() {
           </Button>
         )}
 
-        {/* Document Context or File Upload */}
-        {document && !selectedFile ? (
+        {/* Conditional UI based on current state */}
+        {result ? (
+          /* Results Section - HIGHEST PRIORITY */
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-green-600" />
+                추출 결과
+              </CardTitle>
+              <CardDescription>
+                추출된 정보를 편집하고 저장할 수 있습니다
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ExtractionResultsTable result={result.result} />
+              <div className="flex gap-3 mt-6">
+                <Button 
+                  onClick={() => {
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  재추출
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setSelectedFile(null)
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  새 문서
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : document && !selectedFile ? (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -208,7 +242,7 @@ export function ExtractionPage() {
               <Button 
                 className="w-full" 
                 size="lg"
-                disabled={isProcessing || backendStatus !== 'connected'}
+                disabled={isProcessing}
                 onClick={processDocument}
               >
                 {isProcessing ? (
@@ -280,8 +314,8 @@ export function ExtractionPage() {
               <FileUpload onFileSelect={handleFileSelect} />
             </CardContent>
           </Card>
-        ) : !result ? (
-          /* Processing Options */
+        ) : (
+          /* Processing Options - when file selected but no results yet */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -309,7 +343,7 @@ export function ExtractionPage() {
                 <Button 
                   className="flex-1" 
                   size="lg"
-                  disabled={(!selectedFile && !document) || isProcessing || backendStatus !== 'connected'}
+                  disabled={(!selectedFile && !document) || isProcessing}
                   onClick={processDocument}
                 >
                   {isProcessing ? (
@@ -342,47 +376,6 @@ export function ExtractionPage() {
                   </Badge>
                 </div>
               )}
-            </CardContent>
-          </Card>
-        ) : (
-          /* Results Section */
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Zap className="h-5 w-5 text-green-600" />
-                추출 결과
-              </CardTitle>
-              <CardDescription>
-                추출된 정보를 편집하고 저장할 수 있습니다
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {result.result ? (
-                <ExtractionResultsTable result={result.result} />
-              ) : (
-                <pre className="text-sm bg-gray-100 p-4 rounded-lg overflow-auto max-h-96">
-                  {JSON.stringify(result, null, 2)}
-                </pre>
-              )}
-              <div className="flex gap-3 mt-6">
-                <Button 
-                  onClick={() => {
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  재추출
-                </Button>
-                <Button 
-                  onClick={() => {
-                    setSelectedFile(null)
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  새 문서
-                </Button>
-              </div>
             </CardContent>
           </Card>
         )}
