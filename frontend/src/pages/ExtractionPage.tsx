@@ -22,6 +22,8 @@ export function ExtractionPage() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
+  const [error, setError] = useState<string | null>(null)
+  const [retryCount, setRetryCount] = useState(0)
 
   // Check backend status on load
   useEffect(() => {
@@ -58,25 +60,53 @@ export function ExtractionPage() {
     setSelectedFile(file)
     setResult(null) // Clear previous results
     setDocument(null) // Clear old document so we use the new uploaded one
+    setError(null) // Clear previous errors
+    setRetryCount(0) // Reset retry count
     console.log('File selected:', file.name)
   }
 
+  const retryProcessing = () => {
+    setError(null)
+    processDocument()
+  }
+
   const processDocument = async () => {
-    if (!selectedFile) return
+    if (!selectedFile && !document) return
 
     setIsProcessing(true)
     setResult(null)
+    setError(null)
 
     try {
-      // 1. Upload file
-      console.log('Uploading file...')
-      const uploadResponse = await uploadDocument(selectedFile)
-      const fileId = uploadResponse.document_id
-      
-      // 2. Create storage reference (use the actual upload path from response)
-      const storage = {
-        storage_type: 'local',
-        path_or_key: uploadResponse.upload_path
+      let fileId: string
+      let storage: any
+      let originalFilename: string
+      let fileSize: number
+
+      if (selectedFile) {
+        // 1. Upload new file
+        console.log('Uploading file...')
+        const uploadResponse = await uploadDocument(selectedFile)
+        fileId = uploadResponse.document_id
+        
+        // 2. Create storage reference (use the actual upload path from response)
+        storage = {
+          storage_type: 'local',
+          path_or_key: uploadResponse.upload_path
+        }
+        originalFilename = selectedFile.name
+        fileSize = selectedFile.size
+      } else if (document) {
+        // Use existing document
+        fileId = document.document_id
+        storage = {
+          storage_type: 'local',
+          path_or_key: `uploads/${document.document_id}.pdf`
+        }
+        originalFilename = document.filename
+        fileSize = document.file_size || 0
+      } else {
+        throw new Error('No file or document available')
       }
 
       // 3. Process with extraction
@@ -85,8 +115,8 @@ export function ExtractionPage() {
         storage,
         provider,
         metadata: {
-          original_filename: selectedFile.name,
-          file_size: selectedFile.size
+          original_filename: originalFilename,
+          file_size: fileSize
         }
       }
 
@@ -98,9 +128,9 @@ export function ExtractionPage() {
       // Set document object so chat tab becomes enabled
       const documentObj = {
         document_id: fileId,
-        filename: selectedFile.name,
-        file_size: selectedFile.size,
-        upload_date: new Date().toISOString(),
+        filename: originalFilename,
+        file_size: fileSize,
+        upload_date: document?.upload_date || new Date().toISOString(),
         status: 'EXTRACTED',
         extraction_status: 'COMPLETED',
         summary_status: 'NOT_STARTED',
@@ -110,9 +140,21 @@ export function ExtractionPage() {
       }
       setDocument(documentObj)
 
-    } catch (error) {
+    } catch (error: any) {
       console.error('Processing failed:', error)
-      alert(`Processing failed: ${error}`)
+      
+      // Determine error message based on error type
+      let errorMessage = 'Processing failed: Unknown error'
+      if (error?.response?.data?.detail) {
+        errorMessage = `Processing failed: ${error.response.data.detail}`
+      } else if (error?.message) {
+        errorMessage = `Processing failed: ${error.message}`
+      } else if (error?.code === 'ECONNREFUSED' || error?.code === 'ERR_NETWORK') {
+        errorMessage = 'Cannot connect to server. Please check if the backend is running.'
+      }
+      
+      setError(errorMessage)
+      setRetryCount(prev => prev + 1)
     } finally {
       setIsProcessing(false)
     }
@@ -189,6 +231,38 @@ export function ExtractionPage() {
                   </Badge>
                 </div>
               )}
+
+              {error && (
+                <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-start justify-between">
+                    <div className="flex">
+                      <div className="text-red-600 text-sm">
+                        <strong>Error:</strong> {error}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      {retryCount < 3 && (
+                        <Button
+                          onClick={retryProcessing}
+                          variant="outline"
+                          size="sm"
+                          className="text-red-600 border-red-300 hover:bg-red-50"
+                        >
+                          Retry ({retryCount}/3)
+                        </Button>
+                      )}
+                      <Button
+                        onClick={() => setError(null)}
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:bg-red-50"
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         ) : !selectedFile && !document ? (
@@ -235,7 +309,7 @@ export function ExtractionPage() {
                 <Button 
                   className="flex-1" 
                   size="lg"
-                  disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
+                  disabled={(!selectedFile && !document) || isProcessing || backendStatus !== 'connected'}
                   onClick={processDocument}
                 >
                   {isProcessing ? (
@@ -323,7 +397,7 @@ export function ExtractionPage() {
       fileName={selectedFile?.name || document?.filename}
       fileSize={selectedFile?.size || document?.file_size}
       uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
-      document={document}
+      document={document || undefined}
     />
   )
 

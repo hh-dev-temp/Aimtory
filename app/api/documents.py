@@ -169,10 +169,9 @@ async def list_documents(
 @router.get("/{document_id}")
 async def get_document(document_id: str):
     """Get specific document details"""
-    # Try database first, fallback to mock
-    try:
-        document = document_repo.get_by_id(document_id)
-    except:
+    # Try database first, fallback to mock - match upload pattern
+    document = document_repo.get_by_id(document_id)
+    if not document:
         document = document_repo.get_by_id_mock(document_id)
     
     if not document:

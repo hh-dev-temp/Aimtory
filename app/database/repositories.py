@@ -32,7 +32,9 @@ class DocumentRepository:
     
     def create_mock(self, document: Document) -> Document:
         """Fallback: Create document in mock storage"""
+        print(f"[REPO DEBUG] Storing document in mock: {document.document_id}")
         self._mock_documents.append(document)
+        print(f"[REPO DEBUG] Mock storage now has {len(self._mock_documents)} documents")
         return document
     
     def list(self, 
@@ -104,10 +106,14 @@ class DocumentRepository:
         
         return filtered[start_idx:end_idx], len(filtered)
     
-    @requires_db(fallback_result=None)
     def get_by_id(self, document_id: str) -> Optional[Document]:
         """Get document by ID"""
+        print(f"[REPO DEBUG] get_by_id called for: {document_id}")
         client = get_db_client()
+        
+        if not client:
+            print(f"[REPO DEBUG] No DB client, returning None to fallback to mock")
+            return None  # Will fallback to mock in calling code
         
         result = client.table("documents").select("*").eq("document_id", document_id).execute()
         
@@ -117,7 +123,11 @@ class DocumentRepository:
     
     def get_by_id_mock(self, document_id: str) -> Optional[Document]:
         """Fallback: Get document from mock storage"""
-        return next((d for d in self._mock_documents if d.document_id == document_id), None)
+        print(f"[REPO DEBUG] Looking for document ID: {document_id}")
+        print(f"[REPO DEBUG] Mock documents: {[d.document_id for d in self._mock_documents]}")
+        result = next((d for d in self._mock_documents if d.document_id == document_id), None)
+        print(f"[REPO DEBUG] Found: {result is not None}")
+        return result
     
     @requires_db(fallback_result=None)
     def update(self, document_id: str, **updates) -> Optional[Document]:

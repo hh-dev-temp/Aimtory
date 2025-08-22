@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw } from 'lucide-react'
 
+// Import API base URL for consistent server communication
+const API_BASE_URL = 'http://localhost:8000'
+
 // Set up PDF.js worker - using local file matching react-pdf version
 pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 
@@ -11,11 +14,12 @@ pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 // pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
 interface PDFViewerProps {
-  file: File | string
+  file?: File | null
+  uploadPath?: string
   className?: string
 }
 
-export function PDFViewer({ file, className }: PDFViewerProps) {
+export function PDFViewer({ file, uploadPath, className }: PDFViewerProps) {
   const [numPages, setNumPages] = useState<number>(0)
   const [pageNumber, setPageNumber] = useState(1)
   const [scale, setScale] = useState(1.0)
@@ -60,7 +64,10 @@ export function PDFViewer({ file, className }: PDFViewerProps) {
     setRotation(rotation => (rotation + 90) % 360)
   }
 
-  if (!file) {
+  // Determine the document source
+  const documentSource = file || (uploadPath ? `${API_BASE_URL}${uploadPath}` : null)
+  
+  if (!documentSource) {
     return (
       <Card className={`h-full flex items-center justify-center ${className}`}>
         <div className="text-center text-gray-500">
@@ -137,7 +144,7 @@ export function PDFViewer({ file, className }: PDFViewerProps) {
 
           {!error && (
             <Document
-              file={file}
+              file={documentSource}
               onLoadSuccess={onDocumentLoadSuccess}
               onLoadError={onDocumentLoadError}
               loading=""

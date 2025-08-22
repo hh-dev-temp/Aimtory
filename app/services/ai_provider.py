@@ -24,7 +24,7 @@ class FieldItem(BaseModel):
 
 class ExtractionResult(BaseModel):
     file_id: str
-    fields: List[FieldItem]
+    fields: List[Dict[str, Any]]  # Changed from List[FieldItem] to List[Dict[str, Any]]
     raw_json: Optional[Dict[str, Any]] = None
     provider: str
     model: Optional[str] = None

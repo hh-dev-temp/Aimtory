@@ -16,7 +16,8 @@
       "Bash(npm run build:*)",
       "Bash(grep:*)",
       "Bash(find:*)",
-      "Bash(ping:*)"
+      "Bash(ping:*)",
+      "Bash(taskkill:*)"
     ],
     "deny": [],
     "ask": [],

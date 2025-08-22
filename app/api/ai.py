@@ -9,17 +9,20 @@ from app.services.ai_provider import (
     get_provider,
     StorageRef, 
     PageRange,
-    ExtractionResult,
-    SummarizationResult,
-    TaggingResult
+    ExtractionResult as AIExtractionResult,
+    SummarizationResult as AISummarizationResult,
+    TaggingResult as AITaggingResult
 )
 from ..database.repositories import job_repo, result_repo
 from ..models.documents import ProcessingJob, OperationType, JobStatus
-from ..models.documents import ExtractionResult as ExtractionResultModel
-from ..models.documents import SummarizationResult as SummarizationResultModel
-from ..models.documents import TaggingResult as TaggingResultModel
+from ..models.documents import ExtractionResult
+from ..models.documents import SummarizationResult  
+from ..models.documents import TaggingResult
 
 router = APIRouter()
+
+# Mock data for jobs endpoint
+mock_jobs = []
 
 # Request models
 class ExtractRequest(BaseModel):
@@ -130,14 +133,33 @@ def create_job_record(document_id: str, operation_type: OperationType, provider:
     )
     
     # Try database first, fallback to mock
-    try:
-        return job_repo.create(job)
-    except:
-        return job_repo.create_mock(job)
+    print(f"[DEBUG] create_job_record: calling job_repo.create")
+    result = job_repo.create(job)
+    print(f"[DEBUG] create_job_record: job_repo.create returned: {result}")
+    if result is None:
+        print(f"[DEBUG] create_job_record: result was None, calling create_mock")
+        mock_result = job_repo.create_mock(job)
+        print(f"[DEBUG] create_job_record: create_mock returned: {mock_result}")
+        return mock_result
+    return result
 
 def complete_job_record(job: ProcessingJob, confidence: Optional[float] = None, 
                        error_message: Optional[str] = None) -> ProcessingJob:
     """Mark job as completed or failed"""
+    print(f"[DEBUG] complete_job_record called with job: {job}")
+    print(f"[DEBUG] job type: {type(job)}")
+    if job is None:
+        # Safety fallback: create a minimal job if None was passed
+        job = ProcessingJob(
+            document_id="unknown",
+            operation_type=OperationType.SUMMARIZE,
+            status=JobStatus.COMPLETED,
+            provider="unknown",
+            started_at=datetime.utcnow(),
+            completed_at=datetime.utcnow()
+        )
+        print(f"[WARNING] complete_job_record called with None job, created fallback")
+    
     job.completed_at = datetime.utcnow()
     job.processing_duration = int((job.completed_at - job.started_at).total_seconds()) if job.started_at else None
     job.status = JobStatus.FAILED if error_message else JobStatus.COMPLETED
@@ -148,71 +170,75 @@ def complete_job_record(job: ProcessingJob, confidence: Optional[float] = None,
     # Note: For now, we create new records. In production, we'd update existing ones.
     return job
 
-@router.post("/extract", response_model=ExtractResponse)
+@router.post("/extract-test")
+async def extract_test():
+    """Simple test endpoint"""
+    return {"message": "Test endpoint works"}
+
+@router.post("/extract")
 async def extract_document(request: ExtractRequest):
     """Extract structured data from document"""
     try:
-        # Get AI provider
-        provider = get_provider(request.provider)
-        
-        # Load schema keys if schema_id provided
-        schema_keys = None
-        if request.schema_id:
-            from app.api.schemas import mock_schemas
-            schema = next((s for s in mock_schemas if s.schema_id == request.schema_id), None)
-            if schema and schema.is_active:
-                schema_keys = [field.field_name for field in schema.fields]
-        
-        # Perform extraction
-        result = provider.extract(
-            storage=request.storage,
-            page_range=request.page_range,
-            schema=schema_keys,
-            metadata=request.metadata
-        )
-        
-        # Create job record
-        confidence_avg = sum(f.confidence or 0 for f in result.fields) / len(result.fields) if result.fields else None
+        # Create job record for tracking
         job = create_job_record(
             document_id=request.file_id,
             operation_type=OperationType.EXTRACT,
-            provider=result.provider,
-            model=result.model,
-            extraction_schema_id=request.schema_id
+            provider=request.provider,
+            model=request.model
         )
-        job = complete_job_record(job, confidence_avg)
         
-        # Store extraction results
-        extraction_result = ExtractionResultModel(
-            job_id=job.job_id,
+        # Get AI provider and process document
+        provider = get_provider(request.provider)
+        
+        result = provider.extract(
+            storage=request.storage,
+            schema_keys=None,  # Could be populated from schema_id
+            metadata=request.metadata
+        )
+        
+        # Calculate confidence
+        confidence_avg = (
+            sum(field.get("confidence", 0) for field in result.extracted_fields) / 
+            len(result.extracted_fields) if result.extracted_fields else None
+        )
+        
+        # Complete job record
+        complete_job_record(job, confidence=confidence_avg)
+        
+        # Create response using documents model structure
+        extraction_result = ExtractionResult(
+            job_id=job.job_id if job else "unknown",
             document_id=request.file_id,
-            extracted_fields=result.fields,
-            field_count=len(result.fields),
-            average_confidence=confidence_avg or 0,
-            schema_used=request.schema_id
+            extracted_fields=result.extracted_fields,
+            field_count=len(result.extracted_fields),
+            average_confidence=confidence_avg
         )
         
-        try:
-            result_repo.create_extraction(extraction_result)
-        except:
-            result_repo.create_extraction_mock(extraction_result)
-        
-        # TODO: Save to MinIO jsonapi bucket
-        # await save_json_to_minio(bucket="jsonapi", key=make_json_key(request), payload=result.model_dump())
-        
-        return ExtractResponse(
-            extraction_id=job.job_id,
-            status="EXTRACTED",
-            result=result
-        )
+        return {
+            "extraction_id": str(uuid.uuid4()),
+            "status": "EXTRACTED", 
+            "result": extraction_result
+        }
         
     except Exception as e:
+        # Complete job record with error if job was created
+        if 'job' in locals() and job:
+            complete_job_record(job, error_message=str(e))
         raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
 
-@router.post("/summarize", response_model=SummarizeResponse)
+@router.post("/summarize")
 async def summarize_document(request: SummarizeRequest):
     """Generate document summary"""
     try:
+        # Create job record for tracking
+        job = create_job_record(
+            document_id=request.file_id,
+            operation_type=OperationType.SUMMARIZE,
+            provider=request.provider,
+            model=request.model
+        )
+        
+        # Get AI provider and process document
         provider = get_provider(request.provider)
         
         result = provider.summarize(
@@ -223,26 +249,29 @@ async def summarize_document(request: SummarizeRequest):
             metadata=request.metadata
         )
         
-        filename = request.metadata.get("original_filename") if request.metadata else None
-        job = create_mock_job(
-            file_id=request.file_id,
-            action="summarize",
-            provider=result.provider,
-            model=result.model,
-            filename=filename,
-            confidence=result.confidence
-        )
+        # Complete job record
+        complete_job_record(job, confidence=result.confidence)
         
-        return SummarizeResponse(
-            summary_id=job.job_id,
-            status="COMPLETED",
-            result=result
-        )
+        # Create response
+        return {
+            "summary_id": str(uuid.uuid4()),
+            "status": "COMPLETED",
+            "result": {
+                "summary_text": result.summary_text,
+                "confidence": result.confidence,
+                "provider": result.provider,
+                "model": result.model,
+                "elapsed_ms": result.elapsed_ms
+            }
+        }
         
     except Exception as e:
+        # Complete job record with error if job was created
+        if 'job' in locals() and job:
+            complete_job_record(job, error_message=str(e))
         raise HTTPException(status_code=500, detail=f"Summarization failed: {str(e)}")
 
-@router.post("/tag", response_model=TagResponse)
+@router.post("/tag")
 async def tag_document(request: TagRequest):
     """Generate document tags"""
     try:
@@ -254,22 +283,22 @@ async def tag_document(request: TagRequest):
             metadata=request.metadata
         )
         
-        filename = request.metadata.get("original_filename") if request.metadata else None
+        # Calculate confidence
         confidence_avg = sum(tag.get("confidence", 0) for tag in result.tags) / len(result.tags) if result.tags else None
-        job = create_mock_job(
-            file_id=request.file_id,
-            action="tag",
-            provider=result.provider,
-            model=result.model,
-            filename=filename,
-            confidence=confidence_avg
-        )
         
-        return TagResponse(
-            tag_id=job.job_id,
-            status="COMPLETED",
-            result=result
-        )
+        # Simple tag ID generation  
+        tag_id = str(uuid.uuid4())
+        
+        return {
+            "tag_id": tag_id,
+            "status": "COMPLETED",
+            "result": {
+                "tags": result.tags,
+                "provider": result.provider,
+                "model": result.model,
+                "elapsed_ms": result.elapsed_ms
+            }
+        }
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Tagging failed: {str(e)}")
@@ -364,13 +393,13 @@ async def process_single_extraction(document_id: str, provider_name: str, model:
         )
         
         # Create job record
-        create_mock_job(
-            file_id=document_id,
-            action="extract",
+        job = create_job_record(
+            document_id=document_id,
+            operation_type=OperationType.EXTRACT,
             provider=result.provider,
-            model=result.model,
-            filename=f"document_{document_id}.pdf"
+            model=result.model
         )
+        complete_job_record(job, sum(f.confidence or 0 for f in result.fields) / len(result.fields) if result.fields else None)
         
     except Exception as e:
         # Update document with error status
@@ -500,13 +529,13 @@ async def process_single_summarization(document_id: str, provider_name: str, mod
             confidence_avg=result.confidence
         )
         
-        create_mock_job(
-            file_id=document_id,
-            action="summarize",
+        job = create_job_record(
+            document_id=document_id,
+            operation_type=OperationType.SUMMARIZE,
             provider=result.provider,
-            model=result.model,
-            filename=f"document_{document_id}.pdf"
+            model=result.model
         )
+        complete_job_record(job, result.confidence)
         
     except Exception as e:
         from app.api.documents import update_document_status
@@ -537,13 +566,13 @@ async def process_single_tagging(document_id: str, provider_name: str, model: Op
             confidence_avg=sum(tag.get("confidence", 0) for tag in result.tags) / len(result.tags) if result.tags else None
         )
         
-        create_mock_job(
-            file_id=document_id,
-            action="tag",
+        job = create_job_record(
+            document_id=document_id,
+            operation_type=OperationType.TAG,
             provider=result.provider,
-            model=result.model,
-            filename=f"document_{document_id}.pdf"
+            model=result.model
         )
+        complete_job_record(job, sum(tag.get("confidence", 0) for tag in result.tags) / len(result.tags) if result.tags else None)
         
     except Exception as e:
         from app.api.documents import update_document_status

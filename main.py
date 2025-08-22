@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 import uvicorn
 import os
 from datetime import datetime
@@ -54,6 +55,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount static files for uploaded documents BEFORE including routers
+uploads_dir = os.path.join(os.getcwd(), "uploads")
+print(f"DEBUG: Current working directory: {os.getcwd()}")
+print(f"DEBUG: Uploads directory path: {uploads_dir}")
+print(f"DEBUG: Uploads directory exists: {os.path.exists(uploads_dir)}")
+
+if os.path.exists(uploads_dir):
+    app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
+    print(f"SUCCESS: Mounted static files: {uploads_dir} -> /uploads")
+else:
+    print(f"ERROR: Uploads directory does not exist at: {uploads_dir}")
+    # Try alternative path
+    alt_uploads_dir = "uploads"
+    print(f"DEBUG: Trying alternative path: {alt_uploads_dir}")
+    if os.path.exists(alt_uploads_dir):
+        app.mount("/uploads", StaticFiles(directory=alt_uploads_dir), name="uploads")
+        print(f"SUCCESS: Mounted static files with alternative path: {alt_uploads_dir} -> /uploads")
+    else:
+        print(f"ERROR: Alternative uploads directory also does not exist")
 
 # Include routers
 app.include_router(api_keys_router, prefix="/api/api-keys", tags=["API Keys"])

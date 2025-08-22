@@ -124,7 +124,7 @@ class GeminiProvider:
             
             return ExtractionResult(
                 file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
-                fields=fields,
+                fields=[f.model_dump() for f in fields],  # Convert FieldItem objects to dicts
                 raw_json=parsed_response,
                 provider="gemini",
                 model="gemini-2.0-flash-exp",
@@ -133,16 +133,15 @@ class GeminiProvider:
             
         except Exception as e:
             elapsed_ms = int((time.time() - start_time) * 1000)
+            error_field = FieldItem(
+                key="error",
+                value=str(e),
+                confidence=0.0,
+                page=1
+            )
             return ExtractionResult(
                 file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
-                fields=[
-                    FieldItem(
-                        key="error",
-                        value=str(e),
-                        confidence=0.0,
-                        page=1
-                    )
-                ],
+                fields=[error_field.model_dump()],  # Convert FieldItem to dict
                 raw_json={"error": str(e)},
                 provider="gemini",
                 model="gemini-2.0-flash-exp",
@@ -176,9 +175,6 @@ class GeminiProvider:
             print(f"[GEMINI DEBUG] Summarize - File uploaded successfully: {uploaded_file.name}")
             print(f"[GEMINI DEBUG] Summarize - Custom style: {custom_style[:100] if custom_style else None}")
             
-            # Add unique identifier to prevent caching issues
-            prompt_with_id = f"Document ID: {metadata.get('file_id', 'unknown') if metadata else 'unknown'}\n\n{custom_style or prompt}"
-            
             # Create summary prompt based on length and style matching client specs
             length_instructions = {
                 "s": "1-2 sentences, very concise and brief",
@@ -193,7 +189,7 @@ class GeminiProvider:
                 "Custom": custom_style or "natural and balanced tone"
             }
             
-            base_prompt = f"""
+            prompt = f"""
             Please create a summary of this document.
             
             Length: {length_instructions.get(length, length_instructions["m"])}
@@ -203,11 +199,12 @@ class GeminiProvider:
             Return only the summary text, no additional formatting or explanations.
             """
             
-            prompt = prompt_with_id if custom_style else f"Document ID: {metadata.get('file_id', 'unknown') if metadata else 'unknown'}\n\n{base_prompt}"
-            
             # Generate response
+            print(f"[GEMINI DEBUG] Sending prompt to API...")
             response = self.model.generate_content([uploaded_file, prompt])
+            print(f"[GEMINI DEBUG] Got response from API")
             summary = response.text.strip()
+            print(f"[GEMINI DEBUG] Summary: {summary[:100]}...")
             
             # Clean up uploaded file
             try:

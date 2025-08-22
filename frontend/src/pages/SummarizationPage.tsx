@@ -67,21 +67,41 @@ export function SummarizationPage() {
   }
 
   const processDocument = async () => {
-    if (!selectedFile) return
+    if (!selectedFile && !document) return
 
     setIsProcessing(true)
     setResult(null)
 
     try {
-      // 1. Upload file
-      console.log('Uploading file...')
-      const uploadResponse = await uploadDocument(selectedFile)
-      const fileId = uploadResponse.document_id
-      
-      // 2. Create storage reference (use the actual upload path from response)
-      const storage = {
-        storage_type: 'local',
-        path_or_key: uploadResponse.upload_path
+      let fileId: string
+      let storage: any
+      let originalFilename: string
+      let fileSize: number
+
+      if (selectedFile) {
+        // 1. Upload new file
+        console.log('Uploading file...')
+        const uploadResponse = await uploadDocument(selectedFile)
+        fileId = uploadResponse.document_id
+        
+        // 2. Create storage reference (use the actual upload path from response)
+        storage = {
+          storage_type: 'local',
+          path_or_key: uploadResponse.upload_path
+        }
+        originalFilename = selectedFile.name
+        fileSize = selectedFile.size
+      } else if (document) {
+        // Use existing document
+        fileId = document.document_id
+        storage = {
+          storage_type: 'local',
+          path_or_key: `uploads/${document.document_id}.pdf`
+        }
+        originalFilename = document.filename
+        fileSize = document.file_size || 0
+      } else {
+        throw new Error('No file or document available')
       }
 
       // 3. Process with summarization
@@ -90,8 +110,8 @@ export function SummarizationPage() {
         storage,
         provider,
         metadata: {
-          original_filename: selectedFile.name,
-          file_size: selectedFile.size
+          original_filename: originalFilename,
+          file_size: fileSize
         }
       }
 
@@ -108,9 +128,9 @@ export function SummarizationPage() {
       // Set document object so chat tab becomes enabled
       const documentObj = {
         document_id: fileId,
-        filename: selectedFile.name,
-        file_size: selectedFile.size,
-        upload_date: new Date().toISOString(),
+        filename: originalFilename,
+        file_size: fileSize,
+        upload_date: document?.upload_date || new Date().toISOString(),
         status: 'SUMMARIZED',
         extraction_status: 'NOT_STARTED',
         summary_status: 'COMPLETED',
@@ -135,8 +155,20 @@ export function SummarizationPage() {
       description="문서의 핵심 내용을 다양한 스타일로 요약하세요"
     >
       <div className="space-y-6">
-        {/* File Upload Section */}
-        {!selectedFile ? (
+        {/* Back Button */}
+        {id && (
+          <Button
+            variant="outline"
+            onClick={() => navigate('/summarize')}
+            className="flex items-center gap-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            목록으로 돌아가기
+          </Button>
+        )}
+
+        {/* File Upload or Document Section */}
+        {!selectedFile && !document ? (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -149,6 +181,103 @@ export function SummarizationPage() {
             </CardHeader>
             <CardContent>
               <FileUpload onFileSelect={handleFileSelect} />
+            </CardContent>
+          </Card>
+        ) : document && !selectedFile && !result ? (
+          /* Existing Document Processing */
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-blue-500" />
+                {document.filename}
+              </CardTitle>
+              <CardDescription>
+                {document.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
+                {new Date(document.upload_date).toLocaleDateString('ko-KR')} 업로드
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="provider">AI 제공업체</Label>
+                <select 
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="gemini">Gemini (데모)</option>
+                  <option value="local" disabled>Local AI (곧 출시)</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="length">요약 길이</Label>
+                  <select 
+                    value={summaryLength}
+                    onChange={(e) => setSummaryLength(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="s">Short (짧게)</option>
+                    <option value="m">Medium (보통)</option>
+                    <option value="l">Long (자세하게)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="style">요약 스타일</Label>
+                  <select 
+                    value={summaryStyle}
+                    onChange={(e) => setSummaryStyle(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-gray-500 focus:border-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="formal">Formal (공식)</option>
+                    <option value="Academic">Academic (학술)</option>
+                    <option value="Youtube">YouTube (캐주얼)</option>
+                    <option value="Custom">Custom (커스텀)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Custom Style Input */}
+              {summaryStyle === 'Custom' && (
+                <div className="space-y-2">
+                  <Label htmlFor="customStyle">커스텀 스타일 지시사항</Label>
+                  <Input
+                    id="customStyle"
+                    value={customStyleText}
+                    onChange={(e) => setCustomStyleText(e.target.value)}
+                    placeholder="예: 친근한 선생님이 학생에게 설명하듯이..."
+                    className="w-full"
+                  />
+                </div>
+              )}
+
+              <Button 
+                className="w-full" 
+                size="lg"
+                disabled={isProcessing || backendStatus !== 'connected'}
+                onClick={processDocument}
+              >
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    요약 중...
+                  </>
+                ) : (
+                  <>
+                    <Play className="mr-2 h-4 w-4" />
+                    요약 시작
+                  </>
+                )}
+              </Button>
+
+              {backendStatus !== 'connected' && (
+                <div className="flex justify-center">
+                  <Badge variant="destructive">
+                    백엔드 연결이 필요합니다
+                  </Badge>
+                </div>
+              )}
             </CardContent>
           </Card>
         ) : !result ? (
@@ -223,7 +352,7 @@ export function SummarizationPage() {
                 <Button 
                   className="flex-1" 
                   size="lg"
-                  disabled={!selectedFile || isProcessing || backendStatus !== 'connected'}
+                  disabled={(!selectedFile && !document) || isProcessing || backendStatus !== 'connected'}
                   onClick={processDocument}
                 >
                   {isProcessing ? (
@@ -278,9 +407,14 @@ export function SummarizationPage() {
                   style={summaryStyle}
                 />
               ) : (
-                <pre className="text-sm bg-gray-100 p-4 rounded-lg overflow-auto max-h-96">
-                  {JSON.stringify(result, null, 2)}
-                </pre>
+                <div className="space-y-4">
+                  <div className="text-sm text-red-600 font-medium">
+                    결과 표시 중 오류가 발생했습니다. 아래 원본 데이터를 확인하세요:
+                  </div>
+                  <pre className="text-sm bg-gray-100 p-4 rounded-lg overflow-auto max-h-96">
+                    {JSON.stringify(result, null, 2)}
+                  </pre>
+                </div>
               )}
               <div className="flex gap-3 mt-6">
                 <Button 

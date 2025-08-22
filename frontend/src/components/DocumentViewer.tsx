@@ -11,27 +11,46 @@ interface DocumentViewerProps {
 
 export function DocumentViewer({ file, uploadPath, className }: DocumentViewerProps) {
   const fileType = useMemo(() => {
-    if (!file) return null
-    
-    const name = file.name.toLowerCase()
-    const type = file.type.toLowerCase()
-    
-    if (type === 'application/pdf' || name.endsWith('.pdf')) {
-      return 'pdf'
+    if (file) {
+      const name = file.name.toLowerCase()
+      const type = file.type.toLowerCase()
+      
+      if (type === 'application/pdf' || name.endsWith('.pdf')) {
+        return 'pdf'
+      }
+      
+      if (type.startsWith('image/') || /\.(jpg|jpeg|png|gif|bmp|webp)$/.test(name)) {
+        return 'image'
+      }
+      
+      if (type.startsWith('text/') || /\.(txt|md|json|xml|csv)$/.test(name)) {
+        return 'text'
+      }
+      
+      return 'unknown'
+    } else if (uploadPath) {
+      // Determine file type from uploadPath
+      const pathLower = uploadPath.toLowerCase()
+      
+      if (pathLower.endsWith('.pdf')) {
+        return 'pdf'
+      }
+      
+      if (pathLower.match(/\.(jpg|jpeg|png|gif|bmp|webp)$/)) {
+        return 'image'
+      }
+      
+      if (pathLower.match(/\.(txt|md|json|xml|csv)$/)) {
+        return 'text'
+      }
+      
+      return 'unknown'
     }
     
-    if (type.startsWith('image/') || /\.(jpg|jpeg|png|gif|bmp|webp)$/.test(name)) {
-      return 'image'
-    }
-    
-    if (type.startsWith('text/') || /\.(txt|md|json|xml|csv)$/.test(name)) {
-      return 'text'
-    }
-    
-    return 'unknown'
-  }, [file])
+    return null
+  }, [file, uploadPath])
 
-  if (!file) {
+  if (!file && !uploadPath) {
     return (
       <Card className={`h-full flex items-center justify-center ${className}`}>
         <div className="text-center text-gray-500">
@@ -45,11 +64,11 @@ export function DocumentViewer({ file, uploadPath, className }: DocumentViewerPr
 
   // PDF files
   if (fileType === 'pdf') {
-    return <PDFViewer file={file} className={className} />
+    return <PDFViewer file={file} uploadPath={uploadPath} className={className} />
   }
 
   // Image files
-  if (fileType === 'image') {
+  if (fileType === 'image' && file) {
     const imageUrl = URL.createObjectURL(file)
     
     return (
@@ -57,10 +76,10 @@ export function DocumentViewer({ file, uploadPath, className }: DocumentViewerPr
         <div className="flex items-center justify-between p-4 border-b bg-gray-50">
           <div className="flex items-center gap-2">
             <Image className="h-5 w-5" />
-            <span className="font-medium">{file.name}</span>
+            <span className="font-medium">{file?.name}</span>
           </div>
           <span className="text-sm text-gray-600">
-            {(file.size / (1024 * 1024)).toFixed(2)} MB
+            {file ? (file.size / (1024 * 1024)).toFixed(2) : '0.00'} MB
           </span>
         </div>
         
@@ -68,7 +87,7 @@ export function DocumentViewer({ file, uploadPath, className }: DocumentViewerPr
           <div className="flex justify-center">
             <img
               src={imageUrl}
-              alt={file.name}
+              alt={file?.name || 'Image'}
               className="max-w-full max-h-full object-contain shadow-lg rounded"
               onLoad={() => URL.revokeObjectURL(imageUrl)}
             />
@@ -76,14 +95,14 @@ export function DocumentViewer({ file, uploadPath, className }: DocumentViewerPr
         </div>
         
         <div className="p-2 border-t bg-gray-50 text-xs text-gray-600 text-center">
-          이미지 파일 • {file.type} • 확대/축소는 브라우저 기능을 사용하세요
+          이미지 파일 • {file?.type || 'Unknown'} • 확대/축소는 브라우저 기능을 사용하세요
         </div>
       </Card>
     )
   }
 
   // Text files
-  if (fileType === 'text') {
+  if (fileType === 'text' && file) {
     return <TextFileViewer file={file} className={className} />
   }
 
