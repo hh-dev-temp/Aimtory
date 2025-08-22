@@ -197,9 +197,6 @@ async def send_message(session_id: str, request: SendMessageRequest):
             print(f"Mock documents available: {[d.document_id for d in document_repo._mock_documents]}")
             raise HTTPException(status_code=404, detail="Document not found")
         
-        print(f"[CHAT DEBUG] Found document: {document.document_id}, file_path: {document.file_path}")
-        print(f"[CHAT DEBUG] Question: {request.message}")
-        print(f"[CHAT DEBUG] Storage path: {document.file_path}")
         
         now = datetime.utcnow()
         
@@ -324,50 +321,17 @@ async def generate_document_qa_response(
         # Use summarization with custom Q&A prompt for now
         # This gives us document context + specific question answering
         
-        # Determine response strategy based on question type
-        if "요약" in question or "summary" in question.lower():
-            # Direct summarization request
-            try:
-                result = provider.summarize(
-                    storage=storage,
-                    length="m",
-                    style="formal",
-                    custom_style=f"다음 질문에 답변하세요: {question}",
-                    metadata={"file_id": document_id, "chat_context": conversation_context}
-                )
-                return result.summary
-            except Exception as e:
-                return f"문서 요약 중 오류가 발생했습니다: {str(e)}"
-        
-        else:
-            # Q&A with document context - use summarization with custom Q&A prompt
-            qa_prompt = f"""
-다음은 사용자와 AI의 대화 맥락입니다:
-{conversation_context}
-
-현재 사용자 질문: {question}
-
-문서 내용을 바탕으로 위 질문에 정확하고 자세하게 답변해주세요. 
-문서에서 관련 정보를 찾을 수 없다면 그렇게 말씀해주세요.
-답변은 한국어로 친근하고 이해하기 쉽게 작성해주세요.
-"""
-            
-            try:
-                result = provider.summarize(
-                    storage=storage,
-                    length="m",
-                    style="Custom",
-                    custom_style=qa_prompt,
-                    metadata={"file_id": document_id, "chat_context": conversation_context}
-                )
-                return result.summary
-            except Exception as e:
-                # Log the actual error for debugging
-                print(f"AI Provider Error in chat: {str(e)}")
-                print(f"Document path: {storage.path_or_key}")
-                print(f"Question: {question}")
-                # Fallback to pattern-based responses if AI fails
-                return generate_fallback_response(question, str(e))
+        # FORCE USE CHAT METHOD ONLY for testing
+        try:
+            result = provider.chat(
+                storage=storage,
+                question=question,
+                context=conversation_context,
+                metadata={"file_id": document_id, "chat_context": conversation_context}
+            )
+            return result.answer
+        except Exception as e:
+            return f"CHAT METHOD FAILED: {str(e)}"
     
     except Exception as e:
         return f"죄송합니다. 질문에 답변하는 중 오류가 발생했습니다: {str(e)}"

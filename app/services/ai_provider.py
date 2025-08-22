@@ -48,6 +48,15 @@ class TaggingResult(BaseModel):
     elapsed_ms: int
 
 
+class ChatResult(BaseModel):
+    file_id: str
+    answer: str
+    confidence: Optional[float] = None
+    provider: str
+    model: Optional[str] = None
+    elapsed_ms: int
+
+
 class AIProvider(Protocol):
     """Protocol for AI providers that handle document processing"""
     
@@ -82,6 +91,17 @@ class AIProvider(Protocol):
         metadata: Optional[Dict[str, Any]] = None
     ) -> TaggingResult:
         """Generate document tags"""
+        ...
+    
+    def chat(
+        self,
+        *,
+        storage: StorageRef,
+        question: str,
+        context: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> ChatResult:
+        """Answer specific questions about the document"""
         ...
 
 
