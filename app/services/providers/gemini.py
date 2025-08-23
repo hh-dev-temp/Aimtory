@@ -39,9 +39,7 @@ class GeminiProvider:
             from google.generativeai.client import get_default_file_client
             # Force client initialization by calling it once
             _ = get_default_file_client()
-            print("[GEMINI] File client pre-initialized successfully")
         except Exception as e:
-            print(f"[GEMINI] Warning: Could not pre-initialize file client: {e}")
     
     def _load_file_from_storage(self, storage: StorageRef) -> bytes:
         """Load file from storage (local or MinIO)"""
@@ -195,14 +193,11 @@ class GeminiProvider:
             # Run blocking operations in thread pool
             loop = asyncio.get_event_loop()
             
-            print(f"[GEMINI DEBUG] Summarize - Uploading file: {storage.path_or_key}")
             # Check if file exists and get basic info
             import os
             if os.path.exists(storage.path_or_key):
                 file_size = os.path.getsize(storage.path_or_key)
-                print(f"[GEMINI DEBUG] File exists, size: {file_size} bytes")
             else:
-                print(f"[GEMINI DEBUG] File does not exist!")
                 
             # Upload file in thread pool to avoid blocking
             uploaded_file = await loop.run_in_executor(
@@ -210,8 +205,6 @@ class GeminiProvider:
                 genai.upload_file,
                 storage.path_or_key
             )
-            print(f"[GEMINI DEBUG] Summarize - File uploaded successfully: {uploaded_file.name}")
-            print(f"[GEMINI DEBUG] Summarize - Custom style: {custom_style[:100] if custom_style else None}")
             
             # Create summary prompt based on length and style matching client specs
             length_instructions = {
@@ -237,7 +230,6 @@ class GeminiProvider:
             Return only the summary text, no additional formatting or explanations.
             """
             
-            # FORCE DEBUG: 채팅이 summarize를 호출하는지 확인
             if metadata and "chat_context" in str(metadata):
                 summary = f"🔥 SUMMARIZE 메서드가 채팅에 사용됨! 🔥 원래답변: "
             else:
@@ -402,7 +394,6 @@ class GeminiProvider:
         metadata: Optional[Dict[str, Any]] = None
     ) -> ChatResult:
         """Answer specific questions about document - optimized for chat (async)"""
-        print(f"[GEMINI DEBUG] chat() method called with question: {question}")
         start_time = time.time()
         
         try:
@@ -429,9 +420,6 @@ class GeminiProvider:
 답변:"""
             
             # Debug: Print the exact prompt being sent to Gemini
-            print(f"[GEMINI DEBUG] Full prompt being sent:")
-            print(f"[GEMINI DEBUG] {prompt}")
-            print(f"[GEMINI DEBUG] End of prompt")
             
             # Configure model for natural responses
             generation_config = genai.types.GenerationConfig(

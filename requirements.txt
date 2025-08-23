@@ -11,9 +11,6 @@ httpx==0.25.2
 
 # Database and storage
 supabase==2.3.4  # Supabase client
-motor==3.3.2  # Async MongoDB driver (legacy)
-beanie==1.23.6  # MongoDB ODM (legacy)
-minio==7.2.0   # MinIO client
 
 # Retry and resilience
 tenacity==8.2.3

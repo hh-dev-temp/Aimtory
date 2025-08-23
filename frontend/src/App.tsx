@@ -10,13 +10,15 @@ import { TaggingPage } from '@/pages/TaggingPage'
 import { checkHealth } from '@/services/api'
 
 function App() {
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
-
   // Check backend status on load
   useEffect(() => {
     checkHealth()
-      .then(() => setBackendStatus('connected'))
-      .catch(() => setBackendStatus('error'))
+      .then(() => {
+        // Backend is connected
+      })
+      .catch(() => {
+        // Backend connection failed
+      })
   }, [])
 
   return (

@@ -171,11 +171,11 @@ export const MultiFileUpload: React.FC<MultiFileUploadProps> = ({
 
       return response.data.document_id;
 
-    } catch (error: any) {
+    } catch (error) {
       // Mark as error
       setFiles(prev => prev.map(f => 
         f.id === fileItem.id 
-          ? { ...f, status: 'error' as const, error: error.response?.data?.detail || 'Upload failed' }
+          ? { ...f, status: 'error' as const, error: (error as any)?.response?.data?.detail || 'Upload failed' }
           : f
       ));
       
@@ -217,7 +217,7 @@ export const MultiFileUpload: React.FC<MultiFileUploadProps> = ({
         addToast('error', `Failed to upload ${failCount} file(s)`);
       }
 
-    } catch (error) {
+    } catch {
       addToast('error', 'Batch upload failed');
     } finally {
       setIsUploading(false);

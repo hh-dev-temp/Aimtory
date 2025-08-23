@@ -10,14 +10,14 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Trash2, Plus, Save, X, RotateCcw } from 'lucide-react'
+import { Trash2, Plus, Save, RotateCcw } from 'lucide-react'
 
 interface ExtractionField {
   key: string
   value: string
   confidence?: number
   page?: number
-  bbox?: any
+  bbox?: [number, number, number, number]
 }
 
 interface ExtractionResult {

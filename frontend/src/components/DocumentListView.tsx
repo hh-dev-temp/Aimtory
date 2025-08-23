@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { MultiFileUpload } from './MultiFileUpload'
@@ -25,8 +25,6 @@ import {
   Tags,
   Download,
   Eye,
-  EyeOff,
-  Trash2,
   RefreshCw
 } from 'lucide-react'
 import { getDocuments } from '@/services/api'
@@ -37,7 +35,6 @@ interface DocumentListViewProps {
   title: string
   description: string
   onDocumentSelect?: (document: DocumentInfo) => void
-  onUpload?: (file: File) => void
   onBulkUpload?: (documentIds: string[]) => void
   onSingleOperation?: (document: DocumentInfo) => void
   onBatchOperation?: (documents: DocumentInfo[]) => void
@@ -51,7 +48,6 @@ export function DocumentListView({
   title,
   description,
   onDocumentSelect,
-  onUpload,
   onBulkUpload,
   onSingleOperation,
   onBatchOperation
@@ -72,20 +68,16 @@ export function DocumentListView({
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
   const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(false) // Start false so list loads immediately
-  const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
+  const [page] = useState(1)
   const [pageSize] = useState(20)
 
   // Fetch documents from API with retry logic
   const fetchDocuments = async (retryCount = 0) => {
-    console.log(`[DEBUG] fetchDocuments called (retry ${retryCount})`);
     try {
       if (retryCount === 0) {
         setLoading(true)
-        console.log(`[DEBUG] Setting loading to true`);
       }
       
-      console.log(`[DEBUG] Calling getDocuments API...`);
       const response = await getDocuments({
         filename: searchTerm || undefined,
         status: statusFilter !== 'all' ? statusFilter : undefined,
@@ -93,31 +85,21 @@ export function DocumentListView({
         page_size: pageSize
       })
       
-      console.log(`[DEBUG] Got ${response.documents?.length || 0} documents from API`);
-      console.log(`[DEBUG] Documents array:`, response.documents);
       const docs = response.documents || []
       setDocuments(docs)
-      setTotal(response.total || 0)
       setLoading(false)
       // Cache documents for next navigation
       localStorage.setItem('documentListCache', JSON.stringify(docs))
-      console.log(`[DEBUG] Updated state, loading set to false`);
-      console.log(`[DEBUG] Current documents state:`, docs);
       
-    } catch (error: any) {
-      console.error(`[DEBUG] Failed to fetch documents (attempt ${retryCount + 1}):`, error)
-      console.error(`[DEBUG] Error code:`, error.code);
-      console.error(`[DEBUG] Error message:`, error.message);
-      
+    } catch (error) {
       // If timeout or network error and we haven't retried too much, retry
-      if (retryCount < 3 && (error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK')) {
-        console.log(`[DEBUG] Will retry in 2 seconds...`)
+      const errorCode = (error as any)?.code
+      if (retryCount < 3 && (errorCode === 'ECONNABORTED' || errorCode === 'ERR_NETWORK')) {
         setTimeout(() => {
           fetchDocuments(retryCount + 1)
         }, 2000)
       } else {
         // After all retries failed, stop loading
-        console.log(`[DEBUG] All retries failed, stopping loading`);
         setLoading(false)
       }
     }
@@ -125,7 +107,6 @@ export function DocumentListView({
 
   // Load documents on component mount and when filters change
   useEffect(() => {
-    console.log(`[DEBUG] useEffect triggered - searchTerm: ${searchTerm}, statusFilter: ${statusFilter}, page: ${page}`);
     fetchDocuments()
   }, [searchTerm, statusFilter, page])
 
@@ -493,7 +474,6 @@ export function DocumentListView({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {console.log(`[RENDER DEBUG] Rendering ${filteredDocuments.length} documents in table`)}
                 {filteredDocuments.map((document) => (
                   <TableRow
                     key={document.document_id}

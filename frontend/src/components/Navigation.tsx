@@ -1,7 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { checkHealth } from '@/services/api'
-import { Badge } from '@/components/ui/badge'
 
 /**
  * Main navigation component for the Aimtory application.

@@ -69,7 +69,7 @@ interface DocumentPreviewPanelProps {
   uploadPath?: string
 }
 
-export function DocumentPreviewPanel({ file, fileName, filePath, fileSize, uploadPath }: DocumentPreviewPanelProps) {
+export function DocumentPreviewPanel({ file, fileName, fileSize, uploadPath }: DocumentPreviewPanelProps) {
   return (
     <DetailViewPanel
       title="문서 미리보기"

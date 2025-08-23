@@ -111,7 +111,6 @@ async def list_documents(
     page_size: int = Query(20, ge=1, le=100)
 ):
     """List documents with filtering and pagination"""
-    print(f"[DEBUG] list_documents API called - status: {status}, filename: {filename}, page: {page}")
     try:
         # Parse date filter if provided
         parsed_date_from = None

@@ -143,21 +143,15 @@ def create_job_record(document_id: str, operation_type: OperationType, provider:
     )
     
     # Try database first, fallback to mock
-    print(f"[DEBUG] create_job_record: calling job_repo.create")
     result = job_repo.create(job)
-    print(f"[DEBUG] create_job_record: job_repo.create returned: {result}")
     if result is None:
-        print(f"[DEBUG] create_job_record: result was None, calling create_mock")
         mock_result = job_repo.create_mock(job)
-        print(f"[DEBUG] create_job_record: create_mock returned: {mock_result}")
         return mock_result
     return result
 
 def complete_job_record(job: ProcessingJob, confidence: Optional[float] = None, 
                        error_message: Optional[str] = None) -> ProcessingJob:
     """Mark job as completed or failed"""
-    print(f"[DEBUG] complete_job_record called with job: {job}")
-    print(f"[DEBUG] job type: {type(job)}")
     if job is None:
         # Safety fallback: create a minimal job if None was passed
         job = ProcessingJob(
@@ -168,7 +162,6 @@ def complete_job_record(job: ProcessingJob, confidence: Optional[float] = None,
             started_at=datetime.utcnow(),
             completed_at=datetime.utcnow()
         )
-        print(f"[WARNING] complete_job_record called with None job, created fallback")
     
     job.completed_at = datetime.utcnow()
     job.processing_duration = int((job.completed_at - job.started_at).total_seconds()) if job.started_at else None
@@ -180,11 +173,6 @@ def complete_job_record(job: ProcessingJob, confidence: Optional[float] = None,
     # Note: For now, we create new records. In production, we'd update existing ones.
     return job
 
-@router.post("/extract-test")
-async def extract_test():
-    """Simple test endpoint"""
-    print("=== EXTRACT-TEST ENDPOINT CALLED ===")
-    return {"message": "Test endpoint works"}
 
 @router.post("/extract")
 async def extract_document(request: ExtractRequest):
@@ -283,20 +271,16 @@ async def extract_document(request: ExtractRequest):
             saved_result = result_repo.create_extraction_mock(extraction_result)
         
         # Update document extraction status and confidence (NOT overall status)
-        print(f"[DEBUG] Updating document {request.file_id} extraction status to COMPLETED with confidence {confidence}")
         updated_doc = document_repo.update(request.file_id,
             extraction_status="COMPLETED",
             extraction_confidence=confidence
         )
-        print(f"[DEBUG] document_repo.update returned: {updated_doc}")
         if updated_doc is None:
             # Fallback to mock storage
-            print(f"[DEBUG] Using mock storage for document update")
             mock_result = document_repo.update_mock(request.file_id,
                 extraction_status="COMPLETED",
                 extraction_confidence=confidence
             )
-            print(f"[DEBUG] Mock update result: {mock_result}")
         
         # Return structured response
         extraction_id = saved_result.result_id

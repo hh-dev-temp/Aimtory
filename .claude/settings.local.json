@@ -20,7 +20,10 @@
       "Bash(taskkill:*)",
       "Bash(wmic:*)",
       "Bash(tasklist:*)",
-      "Bash(jobs)"
+      "Bash(jobs)",
+      "Bash(npm run lint)",
+      "Bash(npx prettier:*)",
+      "Bash(cmd /c:*)"
     ],
     "deny": [],
     "ask": [],
