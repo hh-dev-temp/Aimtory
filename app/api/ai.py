@@ -922,3 +922,38 @@ async def process_single_tagging(document_id: str, provider_name: str, model: Op
     except Exception as e:
         from app.api.documents import update_document_status
         update_document_status(document_id, tagging_status="FAILED", status="ERROR")
+
+@router.get("/qa-clear-all")
+async def clear_all_documents_for_qa():
+    """DANGER: Clear ALL documents for QA testing - works with whatever DB is connected"""
+    try:
+        # Get all documents first to see what we're dealing with
+        all_docs, total = document_repo.list(page=1, page_size=1000)
+        
+        if total == 0:
+            return {"message": "No documents found to clear", "cleared": 0}
+        
+        # Try to delete each document
+        cleared_count = 0
+        for doc in all_docs:
+            try:
+                # Try database delete first
+                success = document_repo.delete(doc.document_id)
+                if success:
+                    cleared_count += 1
+                else:
+                    # Try mock delete
+                    document_repo.delete_mock(doc.document_id)
+                    cleared_count += 1
+            except Exception as e:
+                print(f"Failed to delete document {doc.document_id}: {e}")
+                continue
+        
+        return {
+            "message": f"Cleared {cleared_count} out of {total} documents", 
+            "cleared": cleared_count,
+            "total_found": total
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to clear documents: {str(e)}")

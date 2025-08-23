@@ -40,6 +40,7 @@ class GeminiProvider:
             # Force client initialization by calling it once
             _ = get_default_file_client()
         except Exception as e:
+            pass  # Ignore initialization errors
     
     def _load_file_from_storage(self, storage: StorageRef) -> bytes:
         """Load file from storage (local or MinIO)"""
@@ -198,6 +199,8 @@ class GeminiProvider:
             if os.path.exists(storage.path_or_key):
                 file_size = os.path.getsize(storage.path_or_key)
             else:
+                # Handle non-existent files
+                raise FileNotFoundError(f"File not found: {storage.path_or_key}")
                 
             # Upload file in thread pool to avoid blocking
             uploaded_file = await loop.run_in_executor(

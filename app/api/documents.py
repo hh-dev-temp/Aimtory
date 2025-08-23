@@ -45,6 +45,41 @@ class DocumentListResponse(BaseModel):
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+@router.get("/qa-clear-all")
+async def clear_all_documents_for_qa():
+    """DANGER: Clear ALL documents for QA testing - works with whatever DB is connected"""
+    try:
+        # Get all documents first to see what we're dealing with
+        all_docs, total = document_repo.list(page=1, page_size=1000)
+        
+        if total == 0:
+            return {"message": "No documents found to clear", "cleared": 0}
+        
+        # Try to delete each document
+        cleared_count = 0
+        for doc in all_docs:
+            try:
+                # Try database delete first
+                success = document_repo.delete(doc.document_id)
+                if success:
+                    cleared_count += 1
+                else:
+                    # Try mock delete
+                    document_repo.delete_mock(doc.document_id)
+                    cleared_count += 1
+            except Exception as e:
+                print(f"Failed to delete document {doc.document_id}: {e}")
+                continue
+        
+        return {
+            "message": f"Cleared {cleared_count} out of {total} documents", 
+            "cleared": cleared_count,
+            "total_found": total
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to clear documents: {str(e)}")
+
 @router.post("/upload", response_model=DocumentUploadResponse)
 async def upload_document(file: UploadFile = File(...)):
     """Upload a document file (PDF, images, text)"""
@@ -121,6 +156,21 @@ async def list_documents(
                 raise HTTPException(status_code=400, detail="Invalid date format")
         
         # Use database layer (with automatic fallback to mock)
+        import os
+        from app.database.connection import db_manager
+        
+        # Write debug info to file
+        debug_info = f"""===== GHOST DATA INVESTIGATION =====
+SUPABASE_URL: {os.getenv('SUPABASE_URL', 'NOT SET')}
+SUPABASE_ANON_KEY: {os.getenv('SUPABASE_ANON_KEY', 'NOT SET')[:10] + '...' if os.getenv('SUPABASE_ANON_KEY') else 'NOT SET'}
+DB Manager connected: {db_manager.is_connected()}
+DB Client type: {type(db_manager.get_client())}
+Repo instance: {id(document_repo)}
+Mock docs count: {len(document_repo._mock_documents)}
+"""
+        with open('debug_ghost_data.txt', 'w') as f:
+            f.write(debug_info)
+        
         try:
             documents, total = document_repo.list(
                 status=status,
@@ -130,7 +180,9 @@ async def list_documents(
                 page=page,
                 page_size=page_size
             )
-        except:
+            print(f"[DEBUG] document_repo.list() returned {len(documents)} docs, total: {total}")
+        except Exception as e:
+            print(f"[DEBUG] document_repo.list() failed: {e}")
             documents, total = document_repo.list_mock(
                 status=status,
                 filename=filename,
@@ -139,6 +191,7 @@ async def list_documents(
                 page=page,
                 page_size=page_size
             )
+            print(f"[DEBUG] document_repo.list_mock() returned {len(documents)} docs, total: {total}")
         
         # Convert to response format
         doc_infos = []
