@@ -18,6 +18,8 @@ export function TaggingPage() {
   
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [document, setDocument] = useState<DocumentInfo | null>(null)
+  const [cachedFilename, setCachedFilename] = useState<string | null>(null)
+  const [isLoadingDocument, setIsLoadingDocument] = useState(false)
   const [provider, setProvider] = useState('gemini')
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
@@ -34,7 +36,22 @@ export function TaggingPage() {
   useEffect(() => {
     if (id) {
       const loadDocument = async () => {
+        setIsLoadingDocument(true)
         try {
+          // Try to get filename from cache first for immediate display
+          try {
+            const cached = localStorage.getItem('documentListCache')
+            if (cached) {
+              const docs = JSON.parse(cached)
+              const cachedDoc = docs.find((d: any) => d.document_id === id)
+              if (cachedDoc?.filename) {
+                setCachedFilename(cachedDoc.filename)
+              }
+            }
+          } catch (e) {
+            console.log('Could not get cached filename')
+          }
+          
           // Load document info first
           const documentData = await getDocument(id)
           setDocument(documentData)
@@ -87,6 +104,8 @@ export function TaggingPage() {
           }
         } catch (error) {
           console.error('Failed to load document:', error)
+        } finally {
+          setIsLoadingDocument(false)
         }
       }
       
@@ -204,7 +223,7 @@ export function TaggingPage() {
         )}
 
         {/* File Upload or Document Section */}
-        {!selectedFile && !document ? (
+        {!selectedFile && !document && !id ? (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -219,17 +238,21 @@ export function TaggingPage() {
               <FileUpload onFileSelect={handleFileSelect} />
             </CardContent>
           </Card>
-        ) : document && !selectedFile && !result ? (
+        ) : (document || id) && !selectedFile && !result ? (
           /* Existing Document Processing */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-blue-500" />
-                {document.filename}
+                {document?.filename || cachedFilename || (isLoadingDocument ? '로딩 중...' : '문서')}
               </CardTitle>
               <CardDescription>
-                {document.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
-                {new Date(document.upload_date).toLocaleDateString('ko-KR')} 업로드
+                {isLoadingDocument ? '문서 정보를 가져오는 중...' : (
+                  <>
+                    {document?.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
+                    {document?.upload_date ? new Date(document.upload_date).toLocaleDateString('ko-KR') + ' 업로드' : ''}
+                  </>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

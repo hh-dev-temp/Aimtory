@@ -23,6 +23,7 @@ export function ExtractionPage() {
   
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [document, setDocument] = useState<DocumentInfo | null>(null)
+  const [cachedFilename, setCachedFilename] = useState<string | null>(null)
   const [provider, setProvider] = useState('gemini')
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
@@ -32,6 +33,8 @@ export function ExtractionPage() {
   const [toasts, setToasts] = useState<Array<{id: string, variant: any, title: string, description?: string}>>([])
   const [uploadProgress, setUploadProgress] = useState(0)
   const [processingStep, setProcessingStep] = useState<'idle' | 'uploading' | 'processing' | 'complete'>('idle')
+  const [sharedProcessingStatus, setSharedProcessingStatus] = useState<{isProcessing: boolean, processingType?: string} | null>(null)
+  const [isLoadingDocument, setIsLoadingDocument] = useState(false)
 
   // Toast management functions
   const addToast = (variant: 'success' | 'destructive' | 'warning' | 'info', title: string, description?: string) => {
@@ -50,11 +53,59 @@ export function ExtractionPage() {
       .catch(() => setBackendStatus('error'))
   }, [])
 
+  // Monitor shared processing state for cross-tab processing status
+  useEffect(() => {
+    const setupSharedStateMonitoring = async () => {
+      if (id) {
+        const sharedState = await import('@/utils/sharedState')
+        
+        // Check current processing status
+        const currentStatus = sharedState.sharedProcessingState.getProcessingStatus(id)
+        setSharedProcessingStatus(currentStatus)
+        console.log('Initial shared processing status for', id, ':', currentStatus)
+        
+        // Subscribe to changes
+        const unsubscribe = sharedState.sharedProcessingState.subscribe(() => {
+          const updatedStatus = sharedState.sharedProcessingState.getProcessingStatus(id)
+          setSharedProcessingStatus(updatedStatus)
+          console.log('Updated shared processing status for', id, ':', updatedStatus)
+        })
+        
+        return unsubscribe
+      }
+    }
+    
+    let cleanup: (() => void) | undefined
+    
+    setupSharedStateMonitoring().then(unsubscribeFn => {
+      cleanup = unsubscribeFn
+    })
+    
+    return () => {
+      if (cleanup) cleanup()
+    }
+  }, [id])
+
   // Load document data when ID is provided
   useEffect(() => {
     if (id) {
       const loadDocument = async () => {
+        setIsLoadingDocument(true)
         try {
+          // Try to get filename from cache first for immediate display
+          try {
+            const cached = localStorage.getItem('documentListCache')
+            if (cached) {
+              const docs = JSON.parse(cached)
+              const cachedDoc = docs.find((d: any) => d.document_id === id)
+              if (cachedDoc?.filename) {
+                setCachedFilename(cachedDoc.filename)
+              }
+            }
+          } catch (e) {
+            console.log('Could not get cached filename')
+          }
+          
           // Load document info first
           const documentData = await getDocument(id)
           setDocument(documentData)
@@ -108,6 +159,8 @@ export function ExtractionPage() {
         } catch (error) {
           console.error('Failed to load document:', error)
           addToast('destructive', 'Failed to load document', 'Please try again or return to the list')
+        } finally {
+          setIsLoadingDocument(false)
         }
       }
       
@@ -137,6 +190,13 @@ export function ExtractionPage() {
     setError(null)
     setProcessingStep('uploading')
     setUploadProgress(0)
+
+    // PROCESSING UI FIX: Update shared state to indicate processing
+    // Use the ID from URL if available, otherwise use document ID or file name
+    const documentId = id || document?.document_id || selectedFile?.name || 'unknown'
+    const sharedState = await import('@/utils/sharedState')
+    sharedState.sharedProcessingState.setProcessing(documentId, true, 'extract')
+    console.log('Setting processing state for document:', documentId)
 
     try {
       let fileId: string
@@ -208,6 +268,8 @@ export function ExtractionPage() {
       // PERSISTENCE FIX: Save results to shared state for cross-tab persistence
       const sharedState = await import('@/utils/sharedState')
       sharedState.sharedProcessingState.setExtractionResult(fileId, apiResponse)
+      // PROCESSING UI FIX: Mark processing as complete
+      sharedState.sharedProcessingState.setProcessing(fileId, false)
       console.log('Saved extraction results to shared state for document:', fileId)
       
       // Show success notification
@@ -250,6 +312,16 @@ export function ExtractionPage() {
       setIsProcessing(false)
       setProcessingStep('idle')
       setUploadProgress(0)
+      
+      // PROCESSING UI FIX: Clear processing status in shared state
+      try {
+        const documentId = id || document?.document_id || selectedFile?.name || 'unknown'
+        const sharedState = await import('@/utils/sharedState')
+        sharedState.sharedProcessingState.setProcessing(documentId, false)
+        console.log('Clearing processing state for document:', documentId)
+      } catch (e) {
+        console.error('Failed to clear shared processing state:', e)
+      }
     }
   }
 
@@ -308,16 +380,20 @@ export function ExtractionPage() {
               </div>
             </CardContent>
           </Card>
-        ) : document && !selectedFile ? (
+        ) : (document && !selectedFile) || (id && sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'extract') || (id && isLoadingDocument) ? (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-blue-500" />
-                {document.filename}
+                {document?.filename || cachedFilename || (isLoadingDocument ? '로딩 중...' : '문서')}
               </CardTitle>
               <CardDescription>
-                {document.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
-                {new Date(document.upload_date).toLocaleDateString('ko-KR')} 업로드
+                {isLoadingDocument ? '문서 정보를 가져오는 중...' : (
+                  <>
+                    {document?.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
+                    {document?.upload_date ? new Date(document.upload_date).toLocaleDateString('ko-KR') + ' 업로드' : ''}
+                  </>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -336,12 +412,12 @@ export function ExtractionPage() {
               <Button 
                 className="w-full" 
                 size="lg"
-                disabled={isProcessing}
+                disabled={isProcessing || (sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'extract')}
                 onClick={processDocument}
               >
-                {isProcessing ? (
+                {(isProcessing || (sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'extract')) ? (
                   <>
-                    <LoadingSpinner size="sm" className="mr-2" />
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     처리 중...
                   </>
                 ) : (
@@ -352,33 +428,16 @@ export function ExtractionPage() {
                 )}
               </Button>
 
-              {/* Processing Progress */}
-              {isProcessing && (
-                <div className="space-y-3">
-                  {processingStep === 'uploading' && (
-                    <ProgressBar 
-                      value={uploadProgress} 
-                      label="파일 업로드 중..." 
-                      showPercentage 
-                      variant="info"
-                      animated
-                    />
-                  )}
-                  {processingStep === 'processing' && (
-                    <div className="text-center">
-                      <LoadingSpinner size="lg" text="AI가 문서를 분석하고 있습니다..." centered />
-                    </div>
-                  )}
+              {/* Only show server status when not processing */}
+              {!isProcessing && !(sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'extract') && (
+                <div className="flex justify-center">
+                  <StatusIndicator
+                    variant={backendStatus === 'connected' ? 'success' : backendStatus === 'error' ? 'error' : 'pending'}
+                    label={backendStatus === 'connected' ? '서버 연결됨' : backendStatus === 'error' ? '서버 연결 실패' : '서버 확인 중...'}
+                    description={backendStatus === 'connected' ? 'AI 처리가 가능합니다' : backendStatus === 'error' ? '서버 상태를 확인해주세요' : '백엔드 서버와 연결을 확인하고 있습니다'}
+                  />
                 </div>
               )}
-
-              <div className="flex justify-center">
-                <StatusIndicator
-                  variant={backendStatus === 'connected' ? 'success' : backendStatus === 'error' ? 'error' : 'pending'}
-                  label={backendStatus === 'connected' ? '서버 연결됨' : backendStatus === 'error' ? '서버 연결 실패' : '서버 확인 중...'}
-                  description={backendStatus === 'connected' ? 'AI 처리가 가능합니다' : backendStatus === 'error' ? '서버 상태를 확인해주세요' : '백엔드 서버와 연결을 확인하고 있습니다'}
-                />
-              </div>
 
               {error && (
                 <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -462,7 +521,7 @@ export function ExtractionPage() {
                 >
                   {isProcessing ? (
                     <>
-                      <LoadingSpinner size="sm" className="mr-2" />
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       처리 중...
                     </>
                   ) : (
@@ -483,26 +542,6 @@ export function ExtractionPage() {
                 </Button>
               </div>
 
-              {/* Processing Progress */}
-              {isProcessing && (
-                <div className="space-y-3">
-                  {processingStep === 'uploading' && (
-                    <ProgressBar 
-                      value={uploadProgress} 
-                      label="파일 업로드 중..." 
-                      showPercentage 
-                      variant="info"
-                      animated
-                    />
-                  )}
-                  {processingStep === 'processing' && (
-                    <div className="text-center">
-                      <LoadingSpinner size="lg" text="AI가 문서를 분석하고 있습니다..." centered />
-                    </div>
-                  )}
-                </div>
-              )}
-
               <div className="flex justify-center">
                 <StatusIndicator
                   variant={backendStatus === 'connected' ? 'success' : backendStatus === 'error' ? 'error' : 'pending'}
@@ -518,13 +557,14 @@ export function ExtractionPage() {
   )
 
   // Right Panel - Document Preview & Chat
+  // Always show PDF if we have an ID, even while loading/processing
   const rightPanel = (
     <DocumentTabbedPanel
       file={selectedFile}
-      fileName={selectedFile?.name || document?.filename}
+      fileName={selectedFile?.name || document?.filename || (id ? 'Loading...' : undefined)}
       fileSize={selectedFile?.size || document?.file_size}
-      uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
-      document={document || undefined}
+      uploadPath={id ? `/uploads/${id}.pdf` : (document ? `/uploads/${document.document_id}.pdf` : undefined)}
+      document={document || (id ? {document_id: id, filename: 'Loading...', file_size: 0, upload_date: new Date().toISOString(), status: 'PROCESSING'} as any : undefined)}
     />
   )
 

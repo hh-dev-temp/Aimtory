@@ -15,7 +15,7 @@ import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/D
 import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
 import { uploadDocument, summarizeDocument, checkHealth, getDocument, getSummarizationResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
-import { Loader2, Upload, FileText, Zap, Play, ArrowLeft } from 'lucide-react'
+import { Loader2, Upload, FileText, Zap, Play, ArrowLeft, MessageSquare } from 'lucide-react'
 
 export function SummarizationPage() {
   const { id } = useParams()
@@ -24,10 +24,15 @@ export function SummarizationPage() {
   
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [document, setDocument] = useState<DocumentInfo | null>(null)
+  const [cachedFilename, setCachedFilename] = useState<string | null>(null)
+  const [isLoadingDocument, setIsLoadingDocument] = useState(false)
   const [provider, setProvider] = useState('gemini')
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
+  const [processingStep, setProcessingStep] = useState<'idle' | 'uploading' | 'processing' | 'complete'>('idle')
+  const [uploadProgress, setUploadProgress] = useState(0)
+  const [sharedProcessingStatus, setSharedProcessingStatus] = useState<{isProcessing: boolean, processingType?: string} | null>(null)
   
   // Summarization options
   const [summaryLength, setSummaryLength] = useState('m')
@@ -54,11 +59,59 @@ export function SummarizationPage() {
       .catch(() => setBackendStatus('error'))
   }, [])
 
+  // Monitor shared processing state for cross-tab processing status
+  useEffect(() => {
+    const setupSharedStateMonitoring = async () => {
+      if (id) {
+        const sharedState = await import('@/utils/sharedState')
+        
+        // Check current processing status
+        const currentStatus = sharedState.sharedProcessingState.getProcessingStatus(id)
+        setSharedProcessingStatus(currentStatus)
+        console.log('Initial shared processing status for', id, ':', currentStatus)
+        
+        // Subscribe to changes
+        const unsubscribe = sharedState.sharedProcessingState.subscribe(() => {
+          const updatedStatus = sharedState.sharedProcessingState.getProcessingStatus(id)
+          setSharedProcessingStatus(updatedStatus)
+          console.log('Updated shared processing status for', id, ':', updatedStatus)
+        })
+        
+        return unsubscribe
+      }
+    }
+    
+    let cleanup: (() => void) | undefined
+    
+    setupSharedStateMonitoring().then(unsubscribeFn => {
+      cleanup = unsubscribeFn
+    })
+    
+    return () => {
+      if (cleanup) cleanup()
+    }
+  }, [id])
+
   // Load document data when ID is provided
   useEffect(() => {
     if (id) {
       const loadDocument = async () => {
+        setIsLoadingDocument(true)
         try {
+          // Try to get filename from cache first for immediate display
+          try {
+            const cached = localStorage.getItem('documentListCache')
+            if (cached) {
+              const docs = JSON.parse(cached)
+              const cachedDoc = docs.find((d: any) => d.document_id === id)
+              if (cachedDoc?.filename) {
+                setCachedFilename(cachedDoc.filename)
+              }
+            }
+          } catch (e) {
+            console.log('Could not get cached filename')
+          }
+          
           // Load document info first
           const documentData = await getDocument(id)
           setDocument(documentData)
@@ -112,6 +165,8 @@ export function SummarizationPage() {
         } catch (error) {
           console.error('Failed to load document:', error)
           addToast('destructive', 'Failed to load document', 'Please try again or return to the list')
+        } finally {
+          setIsLoadingDocument(false)
         }
       }
       
@@ -131,6 +186,13 @@ export function SummarizationPage() {
 
     setIsProcessing(true)
     setResult(null)
+    setProcessingStep('uploading')
+    setUploadProgress(0)
+
+    // PROCESSING UI FIX: Update shared state to indicate processing
+    const documentId = document?.document_id || selectedFile?.name || 'unknown'
+    const sharedState = await import('@/utils/sharedState')
+    sharedState.sharedProcessingState.setProcessing(documentId, true, 'summarize')
 
     try {
       let fileId: string
@@ -141,7 +203,9 @@ export function SummarizationPage() {
       if (selectedFile) {
         // 1. Upload new file
         console.log('Uploading file...')
+        setUploadProgress(30)
         const uploadResponse = await uploadDocument(selectedFile)
+        setUploadProgress(100)
         fileId = uploadResponse.document_id
         
         // 2. Create storage reference (use the actual upload path from response)
@@ -165,6 +229,7 @@ export function SummarizationPage() {
       }
 
       // 3. Process with summarization
+      setProcessingStep('processing')
       const baseRequest = {
         file_id: fileId,
         storage,
@@ -199,11 +264,14 @@ export function SummarizationPage() {
         style: summaryStyle,
         custom_style: summaryStyle === 'Custom' ? customStyleText : undefined
       })
+      setProcessingStep('complete')
       setResult(apiResponse)
       
       // PERSISTENCE FIX: Save results to shared state for cross-tab persistence
       const sharedState = await import('@/utils/sharedState')
       sharedState.sharedProcessingState.setSummarizationResult(fileId, apiResponse)
+      // PROCESSING UI FIX: Mark processing as complete
+      sharedState.sharedProcessingState.setProcessing(fileId, false)
       console.log('Saved summarization results to shared state for document:', fileId)
       
       console.log('Processing complete:', apiResponse)
@@ -228,6 +296,17 @@ export function SummarizationPage() {
       alert(`Processing failed: ${error}`)
     } finally {
       setIsProcessing(false)
+      setProcessingStep('idle')
+      setUploadProgress(0)
+      
+      // PROCESSING UI FIX: Clear processing status in shared state
+      try {
+        const documentId = document?.document_id || selectedFile?.name || 'unknown'
+        const sharedState = await import('@/utils/sharedState')
+        sharedState.sharedProcessingState.setProcessing(documentId, false)
+      } catch (e) {
+        console.error('Failed to clear shared processing state:', e)
+      }
     }
   }
 
@@ -250,33 +329,57 @@ export function SummarizationPage() {
           </Button>
         )}
 
-        {/* File Upload or Document Section */}
-        {!selectedFile && !document ? (
+        {/* Conditional UI based on current state */}
+        {result ? (
+          /* Results Section - HIGHEST PRIORITY */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Upload className="h-5 w-5" />
-                문서 업로드
+                <MessageSquare className="h-5 w-5 text-green-600" />
+                요약 결과
               </CardTitle>
               <CardDescription>
-                PDF, 이미지, 텍스트 파일을 업로드하여 요약하세요
+                생성된 요약을 편집하고 저장할 수 있습니다
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <FileUpload onFileSelect={handleFileSelect} />
+              <SummarizationResultsDisplay result={result.result} />
+              <div className="flex gap-3 mt-6">
+                <Button 
+                  onClick={() => {
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  재요약
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setSelectedFile(null)
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  새 문서
+                </Button>
+              </div>
             </CardContent>
           </Card>
-        ) : document && !selectedFile && !result ? (
+        ) : (document && !selectedFile) || (id && sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'summarize') || (id && isLoadingDocument) ? (
           /* Existing Document Processing */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-blue-500" />
-                {document.filename}
+                {document?.filename || cachedFilename || (isLoadingDocument ? '로딩 중...' : '문서')}
               </CardTitle>
               <CardDescription>
-                {document.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
-                {new Date(document.upload_date).toLocaleDateString('ko-KR')} 업로드
+                {isLoadingDocument ? '문서 정보를 가져오는 중...' : (
+                  <>
+                    {document?.file_size ? `${(document.file_size / (1024 * 1024)).toFixed(2)} MB` : ''} • 
+                    {document?.upload_date ? new Date(document.upload_date).toLocaleDateString('ko-KR') + ' 업로드' : ''}
+                  </>
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -338,10 +441,10 @@ export function SummarizationPage() {
               <Button 
                 className="w-full" 
                 size="lg"
-                disabled={isProcessing}
+                disabled={isProcessing || (sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'summarize')}
                 onClick={processDocument}
               >
-                {isProcessing ? (
+                {(isProcessing || (sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'summarize')) ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     요약 중...
@@ -354,7 +457,8 @@ export function SummarizationPage() {
                 )}
               </Button>
 
-              {backendStatus !== 'connected' && (
+              {/* Only show server status when not processing */}
+              {!isProcessing && !(sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'summarize') && backendStatus !== 'connected' && (
                 <div className="flex justify-center">
                   <Badge variant="destructive">
                     백엔드 연결이 필요합니다
@@ -363,16 +467,16 @@ export function SummarizationPage() {
               )}
             </CardContent>
           </Card>
-        ) : !result ? (
+        ) : selectedFile && !result ? (
           /* Processing Options */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-blue-500" />
-                {selectedFile.name}
+                {selectedFile?.name}
               </CardTitle>
               <CardDescription>
-                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • 요약 옵션 설정
+                {selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • 요약 옵션 설정` : ''}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -461,7 +565,8 @@ export function SummarizationPage() {
                 </Button>
               </div>
 
-              {backendStatus !== 'connected' && (
+              {/* Only show server status when not processing */}
+              {!isProcessing && !(sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'summarize') && backendStatus !== 'connected' && (
                 <div className="flex justify-center">
                   <Badge variant="destructive">
                     백엔드 연결이 필요합니다
@@ -471,53 +576,19 @@ export function SummarizationPage() {
             </CardContent>
           </Card>
         ) : (
-          /* Results Section */
+          /* Upload UI - when nothing else matches */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Zap className="h-5 w-5 text-green-600" />
-                요약 결과
+                <Upload className="h-5 w-5" />
+                문서 업로드
               </CardTitle>
               <CardDescription>
-                생성된 요약을 편집하고 저장할 수 있습니다
+                PDF, 이미지, 텍스트 파일을 업로드하여 요약하세요
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {result.result ? (
-                <SummarizationResultsDisplay 
-                  result={result.result} 
-                  length={summaryLength}
-                  style={summaryStyle}
-                />
-              ) : (
-                <div className="space-y-4">
-                  <div className="text-sm text-red-600 font-medium">
-                    결과 표시 중 오류가 발생했습니다. 아래 원본 데이터를 확인하세요:
-                  </div>
-                  <pre className="text-sm bg-gray-100 p-4 rounded-lg overflow-auto max-h-96">
-                    {JSON.stringify(result, null, 2)}
-                  </pre>
-                </div>
-              )}
-              <div className="flex gap-3 mt-6">
-                <Button 
-                  onClick={() => {
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  재요약
-                </Button>
-                <Button 
-                  onClick={() => {
-                    setSelectedFile(null)
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  새 문서
-                </Button>
-              </div>
+              <FileUpload onFileSelect={handleFileSelect} />
             </CardContent>
           </Card>
         )}
@@ -526,13 +597,15 @@ export function SummarizationPage() {
   )
 
   // Right Panel - Document Preview
+  // Right Panel - Document Preview & Chat
+  // Always show PDF if we have an ID, even while loading/processing
   const rightPanel = (
     <DocumentTabbedPanel
       file={selectedFile}
-      fileName={selectedFile?.name || document?.filename}
+      fileName={selectedFile?.name || document?.filename || (id ? 'Loading...' : undefined)}
       fileSize={selectedFile?.size || document?.file_size}
-      uploadPath={document ? `/uploads/${document.document_id}.pdf` : undefined}
-      document={document}
+      uploadPath={id ? `/uploads/${id}.pdf` : (document ? `/uploads/${document.document_id}.pdf` : undefined)}
+      document={document || (id ? {document_id: id, filename: 'Loading...', file_size: 0, upload_date: new Date().toISOString(), status: 'PROCESSING'} as any : undefined)}
     />
   )
 
