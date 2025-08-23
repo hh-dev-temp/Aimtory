@@ -60,7 +60,7 @@ class ChatResult(BaseModel):
 class AIProvider(Protocol):
     """Protocol for AI providers that handle document processing"""
     
-    def extract(
+    async def extract(
         self,
         *,
         storage: StorageRef,
@@ -71,7 +71,7 @@ class AIProvider(Protocol):
         """Extract structured data from document"""
         ...
     
-    def summarize(
+    async def summarize(
         self,
         *,
         storage: StorageRef,
@@ -83,7 +83,7 @@ class AIProvider(Protocol):
         """Generate document summary"""
         ...
     
-    def tag(
+    async def tag(
         self,
         *,
         storage: StorageRef,
@@ -93,7 +93,7 @@ class AIProvider(Protocol):
         """Generate document tags"""
         ...
     
-    def chat(
+    async def chat(
         self,
         *,
         storage: StorageRef,
@@ -105,14 +105,42 @@ class AIProvider(Protocol):
         ...
 
 
-def get_provider(provider_name: str) -> AIProvider:
-    """Factory function to get AI provider instance"""
+# Singleton instances to avoid recreating thread pools
+_provider_instances = {}
+
+def initialize_providers():
+    """Pre-initialize providers to avoid blocking on first request"""
+    global _provider_instances
+    
     from app.services.providers.local_stub import LocalProviderStub
     from app.services.providers.gemini import GeminiProvider
     
-    if provider_name == "local":
-        return LocalProviderStub()
-    elif provider_name == "gemini":
-        return GeminiProvider()
-    else:
-        raise ValueError(f"Unknown provider: {provider_name}")
+    # Pre-create providers to warm them up
+    try:
+        _provider_instances["local"] = LocalProviderStub()
+        print("[AI] Local provider initialized")
+    except Exception as e:
+        print(f"[AI] Warning: Could not initialize local provider: {e}")
+    
+    try:
+        _provider_instances["gemini"] = GeminiProvider()
+        print("[AI] Gemini provider initialized")
+    except Exception as e:
+        print(f"[AI] Warning: Could not initialize Gemini provider: {e}")
+
+def get_provider(provider_name: str) -> AIProvider:
+    """Factory function to get AI provider instance (singleton)"""
+    global _provider_instances
+    
+    if provider_name not in _provider_instances:
+        from app.services.providers.local_stub import LocalProviderStub
+        from app.services.providers.gemini import GeminiProvider
+        
+        if provider_name == "local":
+            _provider_instances[provider_name] = LocalProviderStub()
+        elif provider_name == "gemini":
+            _provider_instances[provider_name] = GeminiProvider()
+        else:
+            raise ValueError(f"Unknown provider: {provider_name}")
+    
+    return _provider_instances[provider_name]

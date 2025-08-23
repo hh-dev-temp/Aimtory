@@ -22,6 +22,9 @@ class DocumentInfo(BaseModel):
     summary_status: Optional[str] = None
     tagging_status: Optional[str] = None
     confidence_avg: Optional[float] = None
+    extraction_confidence: Optional[float] = None
+    summary_confidence: Optional[float] = None
+    tagging_confidence: Optional[float] = None
     tags_preview: List[str] = Field(default=[], description="First 2 tags for list view")
 
 class DocumentUploadResponse(BaseModel):
@@ -108,6 +111,7 @@ async def list_documents(
     page_size: int = Query(20, ge=1, le=100)
 ):
     """List documents with filtering and pagination"""
+    print(f"[DEBUG] list_documents API called - status: {status}, filename: {filename}, page: {page}")
     try:
         # Parse date filter if provided
         parsed_date_from = None
@@ -150,6 +154,9 @@ async def list_documents(
                 summary_status=doc.summary_status,
                 tagging_status=doc.tagging_status,
                 confidence_avg=doc.confidence_avg,
+                extraction_confidence=doc.extraction_confidence,
+                summary_confidence=doc.summary_confidence,
+                tagging_confidence=doc.tagging_confidence,
                 tags_preview=doc.tags_preview
             )
             doc_infos.append(doc_info)
@@ -188,6 +195,9 @@ async def get_document(document_id: str):
         summary_status=document.summary_status,
         tagging_status=document.tagging_status,
         confidence_avg=document.confidence_avg,
+        extraction_confidence=document.extraction_confidence,
+        summary_confidence=document.summary_confidence,
+        tagging_confidence=document.tagging_confidence,
         tags_preview=document.tags_preview
     )
 

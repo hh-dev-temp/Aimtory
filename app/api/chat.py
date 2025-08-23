@@ -323,7 +323,7 @@ async def generate_document_qa_response(
         
         # FORCE USE CHAT METHOD ONLY for testing
         try:
-            result = provider.chat(
+            result = await provider.chat(
                 storage=storage,
                 question=question,
                 context=conversation_context,

@@ -15,7 +15,7 @@ from app.services.ai_provider import (
     SummarizationResult as AISummarizationResult,
     TaggingResult as AITaggingResult
 )
-from ..database.repositories import job_repo, result_repo
+from ..database.repositories import job_repo, result_repo, document_repo
 from ..models.documents import ProcessingJob, OperationType, JobStatus
 from ..models.documents import ExtractionResult
 from ..models.documents import SummarizationResult  
@@ -236,8 +236,13 @@ async def extract_document(request: ExtractRequest):
             model=request.model
         )
         
+        # Mark document as processing IMMEDIATELY
+        document_repo.update(request.file_id, extraction_status="IN_PROGRESS")
+        if not document_repo.get_by_id(request.file_id):  # Fallback to mock if needed
+            document_repo.update_mock(request.file_id, extraction_status="IN_PROGRESS")
+        
         try:
-            result = provider.extract(
+            result = await provider.extract(
                 storage=request.storage,
                 metadata={"file_id": request.file_id}
             )
@@ -261,18 +266,51 @@ async def extract_document(request: ExtractRequest):
         confidence = sum(field.get('confidence', 0.8) for field in result.fields) / max(len(result.fields), 1)
         complete_job_record(job, confidence)
         
+        # Store extraction result in database/mock storage
+        extraction_result = ExtractionResult(
+            job_id=job.job_id,
+            document_id=request.file_id,
+            extracted_fields=result.fields,
+            field_count=len(result.fields),
+            average_confidence=confidence,
+            schema_used=request.schema_id
+        )
+        
+        # Try to save result
+        saved_result = result_repo.create_extraction(extraction_result)
+        if saved_result is None:
+            # Fallback to mock storage
+            saved_result = result_repo.create_extraction_mock(extraction_result)
+        
+        # Update document extraction status and confidence (NOT overall status)
+        print(f"[DEBUG] Updating document {request.file_id} extraction status to COMPLETED with confidence {confidence}")
+        updated_doc = document_repo.update(request.file_id,
+            extraction_status="COMPLETED",
+            extraction_confidence=confidence
+        )
+        print(f"[DEBUG] document_repo.update returned: {updated_doc}")
+        if updated_doc is None:
+            # Fallback to mock storage
+            print(f"[DEBUG] Using mock storage for document update")
+            mock_result = document_repo.update_mock(request.file_id,
+                extraction_status="COMPLETED",
+                extraction_confidence=confidence
+            )
+            print(f"[DEBUG] Mock update result: {mock_result}")
+        
         # Return structured response
-        extraction_id = str(uuid.uuid4())
+        extraction_id = saved_result.result_id
         response_data = {
             "extraction_id": extraction_id,
             "status": "COMPLETED",
             "processing_time_ms": int(processing_time * 1000),
             "result": {
+                "result_id": extraction_id,
                 "document_id": result.file_id,
                 "extracted_fields": result.fields,
-                "job_id": extraction_id,
+                "job_id": job.job_id,
                 "field_count": len(result.fields),
-                "average_confidence": sum(field.get('confidence', 0.8) for field in result.fields) / max(len(result.fields), 1)
+                "average_confidence": confidence
             }
         }
         
@@ -317,6 +355,22 @@ async def summarize_document(request: SummarizeRequest):
         
         logger.info(f"Starting summarization for file {request.file_id} with style {request.style}")
         
+        # Create job record FIRST
+        job = create_job_record(
+            document_id=request.file_id,
+            operation_type=OperationType.SUMMARIZE,
+            provider=request.provider,
+            model=request.model,
+            summary_length=request.length,
+            summary_style=request.style,
+            custom_style_instruction=request.custom_style
+        )
+        
+        # Mark document as processing IMMEDIATELY (BEFORE actual processing)
+        document_repo.update(request.file_id, summary_status="IN_PROGRESS")
+        if not document_repo.get_by_id(request.file_id):  # Fallback to mock if needed
+            document_repo.update_mock(request.file_id, summary_status="IN_PROGRESS")
+        
         # Get AI provider and process document
         try:
             provider = get_provider(request.provider)
@@ -324,7 +378,7 @@ async def summarize_document(request: SummarizeRequest):
             raise AIProviderError(request.provider, "initialization", str(e))
         
         try:
-            result = provider.summarize(
+            result = await provider.summarize(
                 storage=request.storage,
                 length=request.length,
                 style=request.style,
@@ -340,13 +394,49 @@ async def summarize_document(request: SummarizeRequest):
         
         processing_time = time.time() - start_time
         
+        # Complete job with confidence
+        confidence = getattr(result, 'confidence', 0.9)
+        complete_job_record(job, confidence)
+        
+        # Store summarization result
+        word_count = len(result.summary.split())
+        summarization_result = SummarizationResult(
+            job_id=job.job_id,
+            document_id=request.file_id,
+            summary_text=result.summary,
+            word_count=word_count,
+            confidence=confidence,
+            length_setting=request.length,
+            style_setting=request.style,
+            custom_instruction=request.custom_style
+        )
+        
+        # Try to save result
+        saved_result = result_repo.create_summarization(summarization_result)
+        if saved_result is None:
+            # Fallback to mock storage
+            saved_result = result_repo.create_summarization_mock(summarization_result)
+        
+        # Update document summarization status and confidence (NOT overall status)
+        updated_doc = document_repo.update(request.file_id,
+            summary_status="COMPLETED",
+            summary_confidence=confidence
+        )
+        if updated_doc is None:
+            # Fallback to mock storage
+            document_repo.update_mock(request.file_id,
+                summary_status="COMPLETED",
+                summary_confidence=confidence
+            )
+        
         response_data = {
-            "summary_id": str(uuid.uuid4()),
+            "summary_id": saved_result.result_id,
             "status": "COMPLETED",
             "processing_time_ms": int(processing_time * 1000),
             "result": {
+                "result_id": saved_result.result_id,
                 "summary_text": result.summary,
-                "confidence": getattr(result, 'confidence', 0.9),
+                "confidence": confidence,
                 "provider": getattr(result, 'provider', request.provider),
                 "model": getattr(result, 'model', 'gemini-2.0-flash-exp'),
                 "elapsed_ms": getattr(result, 'elapsed_ms', int(processing_time * 1000))
@@ -390,7 +480,7 @@ async def tag_document(request: TagRequest):
             raise AIProviderError(request.provider, "initialization", str(e))
         
         try:
-            result = provider.tag(
+            result = await provider.tag(
                 storage=request.storage,
                 taxonomy=request.taxonomy,
                 metadata=request.metadata
@@ -409,11 +499,59 @@ async def tag_document(request: TagRequest):
         confidence_avg = sum(tag.get("confidence", 0) for tag in result.tags) / len(result.tags) if result.tags else 0
         processing_time = time.time() - start_time
         
+        # Create job record
+        job = create_job_record(
+            document_id=request.file_id,
+            operation_type=OperationType.TAG,
+            provider=request.provider,
+            model=request.model,
+            tagging_taxonomy=request.taxonomy or []
+        )
+        
+        # Mark document as processing IMMEDIATELY
+        document_repo.update(request.file_id, tagging_status="IN_PROGRESS")
+        if not document_repo.get_by_id(request.file_id):  # Fallback to mock if needed
+            document_repo.update_mock(request.file_id, tagging_status="IN_PROGRESS")
+        
+        # Complete job
+        complete_job_record(job, confidence_avg)
+        
+        # Store tagging result
+        categories = list(set(tag.get("category", "general") for tag in result.tags))
+        tagging_result = TaggingResult(
+            job_id=job.job_id,
+            document_id=request.file_id,
+            tags=result.tags,
+            tag_count=len(result.tags),
+            categories_used=categories,
+            average_confidence=confidence_avg,
+            taxonomy_used=request.taxonomy or []
+        )
+        
+        # Try to save result
+        saved_result = result_repo.create_tagging(tagging_result)
+        if saved_result is None:
+            # Fallback to mock storage
+            saved_result = result_repo.create_tagging_mock(tagging_result)
+        
+        # Update document tagging status and confidence (NOT overall status)
+        updated_doc = document_repo.update(request.file_id,
+            tagging_status="COMPLETED",
+            tagging_confidence=confidence_avg
+        )
+        if updated_doc is None:
+            # Fallback to mock storage
+            document_repo.update_mock(request.file_id,
+                tagging_status="COMPLETED",
+                tagging_confidence=confidence_avg
+            )
+        
         response_data = {
-            "tag_id": str(uuid.uuid4()),
+            "tag_id": saved_result.result_id,
             "status": "COMPLETED",
             "processing_time_ms": int(processing_time * 1000),
             "result": {
+                "result_id": saved_result.result_id,
                 "tags": result.tags,
                 "tag_count": len(result.tags),
                 "average_confidence": confidence_avg,
@@ -514,6 +652,77 @@ async def get_job(job_id: str):
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
+# Endpoints to retrieve stored results
+@router.get("/results/extraction/{document_id}")
+async def get_extraction_result(document_id: str):
+    """Get the latest extraction result for a document"""
+    result = result_repo.get_latest_extraction(document_id)
+    
+    if not result:
+        raise HTTPException(status_code=404, detail=f"No extraction results found for document {document_id}")
+    
+    return {
+        "extraction_id": result.result_id,
+        "status": "COMPLETED",
+        "result": {
+            "result_id": result.result_id,
+            "document_id": result.document_id,
+            "extracted_fields": result.extracted_fields,
+            "job_id": result.job_id,
+            "field_count": result.field_count,
+            "average_confidence": result.average_confidence,
+            "created_at": result.created_at.isoformat(),
+            "is_edited": result.is_edited
+        }
+    }
+
+@router.get("/results/summarization/{document_id}")
+async def get_summarization_result(document_id: str):
+    """Get the latest summarization result for a document"""
+    result = result_repo.get_latest_summarization(document_id)
+    
+    if not result:
+        raise HTTPException(status_code=404, detail=f"No summarization results found for document {document_id}")
+    
+    return {
+        "summary_id": result.result_id,
+        "status": "COMPLETED",
+        "result": {
+            "result_id": result.result_id,
+            "summary_text": result.summary_text,
+            "confidence": result.confidence,
+            "word_count": result.word_count,
+            "length_setting": result.length_setting,
+            "style_setting": result.style_setting,
+            "custom_instruction": result.custom_instruction,
+            "created_at": result.created_at.isoformat(),
+            "is_edited": result.is_edited
+        }
+    }
+
+@router.get("/results/tagging/{document_id}")
+async def get_tagging_result(document_id: str):
+    """Get the latest tagging result for a document"""
+    result = result_repo.get_latest_tagging(document_id)
+    
+    if not result:
+        raise HTTPException(status_code=404, detail=f"No tagging results found for document {document_id}")
+    
+    return {
+        "tag_id": result.result_id,
+        "status": "COMPLETED",
+        "result": {
+            "result_id": result.result_id,
+            "tags": result.tags,
+            "tag_count": result.tag_count,
+            "average_confidence": result.average_confidence,
+            "categories_used": result.categories_used,
+            "taxonomy_used": result.taxonomy_used,
+            "created_at": result.created_at.isoformat(),
+            "is_edited": result.is_edited
+        }
+    }
+
 # Background processing functions
 async def process_single_extraction(document_id: str, provider_name: str, model: Optional[str], 
                                    schema_id: Optional[str], metadata: Optional[Dict[str, Any]]):
@@ -529,7 +738,7 @@ async def process_single_extraction(document_id: str, provider_name: str, model:
         if schema_id:
             schema_keys = ["invoice_number", "total_amount", "issue_date"]  # Mock
         
-        result = provider.extract(
+        result = await provider.extract(
             storage=storage,
             schema=schema_keys,
             metadata={**(metadata or {}), "file_id": document_id}
@@ -665,7 +874,7 @@ async def process_single_summarization(document_id: str, provider_name: str, mod
         storage = StorageRef(storage_type="local", path_or_key=f"uploads/{document_id}.pdf")
         provider = get_provider(provider_name)
         
-        result = provider.summarize(
+        result = await provider.summarize(
             storage=storage,
             length=length,
             style=style,
@@ -700,7 +909,7 @@ async def process_single_tagging(document_id: str, provider_name: str, model: Op
         storage = StorageRef(storage_type="local", path_or_key=f"uploads/{document_id}.pdf")
         provider = get_provider(provider_name)
         
-        result = provider.tag(
+        result = await provider.tag(
             storage=storage,
             taxonomy=taxonomy,
             metadata={**(metadata or {}), "file_id": document_id}

@@ -77,23 +77,37 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
   const sendMessage = async () => {
     if (!newMessage.trim() || !currentSession || isLoading) return
 
-    try {
-      setIsLoading(true)
-      const messageToSend = newMessage.trim()
-      setNewMessage('')
+    const messageToSend = newMessage.trim()
+    setNewMessage('')
+    setIsLoading(true)
 
-      // Call real API - this will return both user and assistant messages
+    // 1. Immediately show user message in UI
+    const userMessage = {
+      message_id: `temp-${Date.now()}`,
+      role: 'user',
+      content: messageToSend,
+      timestamp: new Date().toISOString()
+    }
+    setMessages(prev => [...prev, userMessage])
+
+    try {
+      // 2. Call API to get AI response
       const response = await sendChatMessage(currentSession.session_id, messageToSend)
       
-      // Add both messages to the UI
-      setMessages(prev => [...prev, response.user_message, response.assistant_message])
+      // 3. Replace temp user message with real ones from API
+      setMessages(prev => {
+        // Remove the temporary user message and add both real messages
+        const withoutTemp = prev.filter(msg => msg.message_id !== userMessage.message_id)
+        return [...withoutTemp, response.user_message, response.assistant_message]
+      })
       
       // Refresh sessions list to show updated message count
       loadChatSessions()
 
     } catch (error) {
       console.error('Failed to send message:', error)
-      // Re-enable input on error
+      // Remove the temporary user message on error and restore input
+      setMessages(prev => prev.filter(msg => msg.message_id !== userMessage.message_id))
       setNewMessage(messageToSend)
     } finally {
       setIsLoading(false)
@@ -127,43 +141,41 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
       </CardHeader>
 
       <CardContent className="flex-1 flex flex-col min-h-0 space-y-4">
-        {/* Session List */}
-        <div className="flex items-center justify-between">
-          <div className="text-sm font-medium">채팅 세션</div>
-          <Button size="sm" onClick={createNewSession}>
-            새 대화
-          </Button>
-        </div>
+        {/* Session List - Only show when there are sessions */}
+        {!loadingSessions && sessions.length > 0 && (
+          <>
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-medium">채팅 세션</div>
+              <Button size="sm" onClick={createNewSession}>
+                새 대화
+              </Button>
+            </div>
+            <div className="space-y-2 max-h-32 overflow-y-auto">
+              {sessions.map((session) => (
+                <div
+                  key={session.session_id}
+                  onClick={() => selectSession(session)}
+                  className={`p-2 rounded border cursor-pointer hover:bg-gray-50 ${
+                    currentSession?.session_id === session.session_id ? 'bg-blue-50 border-blue-200' : ''
+                  }`}
+                >
+                  <div className="font-medium text-sm">{session.title}</div>
+                  <div className="text-xs text-gray-500 flex items-center gap-2">
+                    <Clock className="h-3 w-3" />
+                    {formatTime(session.last_message_at)}
+                    <span>• {session.message_count}개 메시지</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
-        {loadingSessions ? (
+        {/* Loading state */}
+        {loadingSessions && (
           <div className="flex items-center justify-center py-4">
             <Loader2 className="h-4 w-4 animate-spin" />
             <span className="ml-2 text-sm">세션 로딩 중...</span>
-          </div>
-        ) : sessions.length === 0 ? (
-          <div className="text-center py-4 text-gray-500">
-            <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">아직 대화가 없습니다</p>
-            <p className="text-xs">새 대화를 시작해보세요</p>
-          </div>
-        ) : (
-          <div className="space-y-2 max-h-32 overflow-y-auto">
-            {sessions.map((session) => (
-              <div
-                key={session.session_id}
-                onClick={() => selectSession(session)}
-                className={`p-2 rounded border cursor-pointer hover:bg-gray-50 ${
-                  currentSession?.session_id === session.session_id ? 'bg-blue-50 border-blue-200' : ''
-                }`}
-              >
-                <div className="font-medium text-sm">{session.title}</div>
-                <div className="text-xs text-gray-500 flex items-center gap-2">
-                  <Clock className="h-3 w-3" />
-                  {formatTime(session.last_message_at)}
-                  <span>• {session.message_count}개 메시지</span>
-                </div>
-              </div>
-            ))}
           </div>
         )}
 
@@ -262,12 +274,22 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
               </Button>
             </div>
           </>
+        ) : sessions.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center text-center text-gray-500">
+            <div>
+              <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p className="mb-4">문서에 대해 궁금한 점을 물어보세요</p>
+              <Button onClick={createNewSession} className="bg-blue-500 hover:bg-blue-600">
+                <MessageCircle className="h-4 w-4 mr-2" />
+                새 대화 시작하기
+              </Button>
+            </div>
+          </div>
         ) : (
           <div className="flex-1 flex items-center justify-center text-center text-gray-500">
             <div>
               <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>새 대화를 시작하거나</p>
-              <p>기존 세션을 선택하세요</p>
+              <p>기존 세션을 선택하거나 새 대화를 시작하세요</p>
             </div>
           </div>
         )}

@@ -21,6 +21,12 @@ export function SummarizationListPage() {
     }
   }
 
+  const handleBulkUpload = async (documentIds: string[]) => {
+    console.log(`Successfully uploaded ${documentIds.length} documents:`, documentIds)
+    // Refresh the document list to show the new documents
+    window.location.reload()
+  }
+
   const handleDocumentSelect = (document: DocumentInfo) => {
     // Navigate to detail view
     navigate(`/summarize/detail/${document.document_id}`)
@@ -49,6 +55,7 @@ export function SummarizationListPage() {
       title="정보 요약"
       description="문서의 핵심 내용을 다양한 스타일로 요약하세요"
       onUpload={handleUpload}
+      onBulkUpload={handleBulkUpload}
       onDocumentSelect={handleDocumentSelect}
       onSingleOperation={handleSingleOperation}
       onBatchOperation={handleBatchOperation}

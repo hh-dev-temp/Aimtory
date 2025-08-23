@@ -245,3 +245,19 @@ export const getLatestJobsByDocument = async (documentId: string): Promise<Proce
   
   return Object.values(latestJobs)
 }
+
+// Result retrieval functions
+export const getExtractionResult = async (documentId: string) => {
+  const response = await api.get(`/api/ai/results/extraction/${documentId}`)
+  return response.data
+}
+
+export const getSummarizationResult = async (documentId: string) => {
+  const response = await api.get(`/api/ai/results/summarization/${documentId}`)
+  return response.data
+}
+
+export const getTaggingResult = async (documentId: string) => {
+  const response = await api.get(`/api/ai/results/tagging/${documentId}`)
+  return response.data
+}

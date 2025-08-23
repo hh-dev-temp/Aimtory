@@ -5,12 +5,24 @@ from ..models.documents import Document, ProcessingJob, ExtractionResult, Summar
 from ..models.chat import ChatSession, ChatMessage
 from ..models.api_keys import ApiKey
 
+# Module-level mock storage (only used when database is not connected)
+# This will be completely ignored when Supabase is connected
+_MOCK_STORAGE = {
+    'documents': [],
+    'jobs': [],
+    'extractions': [],
+    'summaries': [],
+    'tags': [],
+    'sessions': [],
+    'messages': []
+}
+
 class DocumentRepository:
     """Repository for document CRUD operations"""
     
     def __init__(self):
-        # Mock storage for when database is not connected
-        self._mock_documents: List[Document] = []
+        # Reference to mock storage (only used when DB not connected)
+        self._mock_documents = _MOCK_STORAGE['documents']
     
     def create(self, document: Document) -> Document:
         """Create a new document"""
@@ -172,7 +184,8 @@ class JobRepository:
     """Repository for processing job operations"""
     
     def __init__(self):
-        self._mock_jobs: List[ProcessingJob] = []
+        # Reference to mock storage (only used when DB not connected)
+        self._mock_jobs = _MOCK_STORAGE['jobs']
     
     @requires_db(fallback_result=None)
     def create(self, job: ProcessingJob) -> ProcessingJob:
@@ -208,9 +221,10 @@ class ResultRepository:
     """Repository for AI results operations"""
     
     def __init__(self):
-        self._mock_extractions: List[ExtractionResult] = []
-        self._mock_summaries: List[SummarizationResult] = []
-        self._mock_tags: List[TaggingResult] = []
+        # Reference to mock storage (only used when DB not connected)
+        self._mock_extractions = _MOCK_STORAGE['extractions']
+        self._mock_summaries = _MOCK_STORAGE['summaries']
+        self._mock_tags = _MOCK_STORAGE['tags']
     
     @requires_db(fallback_result=None)
     def create_extraction(self, result: ExtractionResult) -> ExtractionResult:
@@ -227,7 +241,11 @@ class ResultRepository:
     
     def create_extraction_mock(self, result: ExtractionResult) -> ExtractionResult:
         """Fallback: Create extraction result in mock storage"""
+        print(f"[REPO DEBUG] Storing extraction result for document {result.document_id}")
+        print(f"[REPO DEBUG] Current extractions count: {len(self._mock_extractions)}")
         self._mock_extractions.append(result)
+        print(f"[REPO DEBUG] New extractions count: {len(self._mock_extractions)}")
+        print(f"[REPO DEBUG] Stored result with {len(result.extracted_fields)} fields and confidence {result.average_confidence}")
         return result
     
     @requires_db(fallback_result=None)
@@ -265,13 +283,81 @@ class ResultRepository:
         """Fallback: Create tagging result in mock storage"""
         self._mock_tags.append(result)
         return result
+    
+    def get_latest_extraction(self, document_id: str) -> Optional[ExtractionResult]:
+        """Get the latest extraction result for a document"""
+        client = get_db_client()
+        
+        if not client:
+            return self.get_latest_extraction_mock(document_id)
+        
+        result = client.table("extraction_results").select("*").eq("document_id", document_id).order("created_at", desc=True).limit(1).execute()
+        
+        if result.data:
+            return ExtractionResult(**result.data[0])
+        return None
+    
+    def get_latest_extraction_mock(self, document_id: str) -> Optional[ExtractionResult]:
+        """Fallback: Get latest extraction from mock storage"""
+        print(f"[REPO DEBUG] Looking for extraction results for document {document_id}")
+        print(f"[REPO DEBUG] Total extractions in storage: {len(self._mock_extractions)}")
+        extractions = [e for e in self._mock_extractions if e.document_id == document_id]
+        print(f"[REPO DEBUG] Found {len(extractions)} extractions for document {document_id}")
+        if extractions:
+            extractions.sort(key=lambda x: x.created_at, reverse=True)
+            latest = extractions[0]
+            print(f"[REPO DEBUG] Returning latest extraction with {len(latest.extracted_fields)} fields")
+            return latest
+        print(f"[REPO DEBUG] No extractions found for document {document_id}")
+        return None
+    
+    def get_latest_summarization(self, document_id: str) -> Optional[SummarizationResult]:
+        """Get the latest summarization result for a document"""
+        client = get_db_client()
+        
+        if not client:
+            return self.get_latest_summarization_mock(document_id)
+        
+        result = client.table("summarization_results").select("*").eq("document_id", document_id).order("created_at", desc=True).limit(1).execute()
+        
+        if result.data:
+            return SummarizationResult(**result.data[0])
+        return None
+    
+    def get_latest_summarization_mock(self, document_id: str) -> Optional[SummarizationResult]:
+        """Fallback: Get latest summarization from mock storage"""
+        summaries = [s for s in self._mock_summaries if s.document_id == document_id]
+        if summaries:
+            summaries.sort(key=lambda x: x.created_at, reverse=True)
+            return summaries[0]
+        return None
+    
+    def get_latest_tagging(self, document_id: str) -> Optional[TaggingResult]:
+        """Get the latest tagging result for a document"""
+        client = get_db_client()
+        
+        if not client:
+            return self.get_latest_tagging_mock(document_id)
+        
+        result = client.table("tagging_results").select("*").eq("document_id", document_id).order("created_at", desc=True).limit(1).execute()
+        
+        if result.data:
+            return TaggingResult(**result.data[0])
+        return None
+    
+    def get_latest_tagging_mock(self, document_id: str) -> Optional[TaggingResult]:
+        """Fallback: Get latest tagging from mock storage"""
+        tags = [t for t in self._mock_tags if t.document_id == document_id]
+        if tags:
+            tags.sort(key=lambda x: x.created_at, reverse=True)
+            return tags[0]
+        return None
 
 class ChatRepository:
     """Repository for chat operations"""
     
     def __init__(self):
-        self._mock_sessions: List[ChatSession] = []
-        self._mock_messages: List[ChatMessage] = []
+        pass
     
     def create_session(self, session: ChatSession) -> ChatSession:
         """Create a new chat session"""
@@ -291,7 +377,7 @@ class ChatRepository:
     
     def create_session_mock(self, session: ChatSession) -> ChatSession:
         """Fallback: Create session in mock storage"""
-        self._mock_sessions.append(session)
+        _MOCK_STORAGE['sessions'].append(session)
         return session
     
     def get_session_by_id(self, session_id: str) -> Optional[ChatSession]:
@@ -309,7 +395,7 @@ class ChatRepository:
     
     def get_session_by_id_mock(self, session_id: str) -> Optional[ChatSession]:
         """Fallback: Get session from mock storage"""
-        return next((s for s in self._mock_sessions if s.session_id == session_id), None)
+        return next((s for s in _MOCK_STORAGE['sessions'] if s.session_id == session_id), None)
     
     def list_sessions_by_document(self, document_id: str) -> List[ChatSession]:
         """Get all sessions for a document"""
@@ -323,7 +409,7 @@ class ChatRepository:
     
     def list_sessions_by_document_mock(self, document_id: str) -> List[ChatSession]:
         """Fallback: Get sessions from mock storage"""
-        sessions = [s for s in self._mock_sessions if s.document_id == document_id]
+        sessions = [s for s in _MOCK_STORAGE['sessions'] if s.document_id == document_id]
         sessions.sort(key=lambda x: x.last_message_at, reverse=True)
         return sessions
     
@@ -345,7 +431,7 @@ class ChatRepository:
     
     def create_message_mock(self, message: ChatMessage) -> ChatMessage:
         """Fallback: Create message in mock storage"""
-        self._mock_messages.append(message)
+        _MOCK_STORAGE['messages'].append(message)
         return message
     
     def list_messages_by_session(self, session_id: str) -> List[ChatMessage]:
@@ -360,7 +446,7 @@ class ChatRepository:
     
     def list_messages_by_session_mock(self, session_id: str) -> List[ChatMessage]:
         """Fallback: Get messages from mock storage"""
-        messages = [m for m in self._mock_messages if m.session_id == session_id]
+        messages = [m for m in _MOCK_STORAGE['messages'] if m.session_id == session_id]
         messages.sort(key=lambda x: x.created_at)
         return messages
     
@@ -384,7 +470,7 @@ class ChatRepository:
     
     def update_session_activity_mock(self, session_id: str) -> Optional[ChatSession]:
         """Fallback: Update session in mock storage"""
-        for session in self._mock_sessions:
+        for session in _MOCK_STORAGE['sessions']:
             if session.session_id == session_id:
                 session.last_message_at = datetime.utcnow()
                 session.message_count += 2
@@ -408,12 +494,13 @@ class ChatRepository:
     def delete_session_mock(self, session_id: str) -> bool:
         """Fallback: Delete session from mock storage"""
         # Delete messages
-        self._mock_messages = [m for m in self._mock_messages if m.session_id != session_id]
+        original_msg_len = len(_MOCK_STORAGE['messages'])
+        _MOCK_STORAGE['messages'] = [m for m in _MOCK_STORAGE['messages'] if m.session_id != session_id]
         
         # Delete session
-        original_length = len(self._mock_sessions)
-        self._mock_sessions = [s for s in self._mock_sessions if s.session_id != session_id]
-        return len(self._mock_sessions) < original_length
+        original_session_len = len(_MOCK_STORAGE['sessions'])
+        _MOCK_STORAGE['sessions'] = [s for s in _MOCK_STORAGE['sessions'] if s.session_id != session_id]
+        return len(_MOCK_STORAGE['sessions']) < original_session_len
 
 class ApiKeyRepository:
     """Repository for API key operations"""

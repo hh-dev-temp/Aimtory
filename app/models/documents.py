@@ -56,6 +56,9 @@ class Document(BaseModel):
     
     # Aggregate metrics
     confidence_avg: Optional[float] = None
+    extraction_confidence: Optional[float] = None
+    summary_confidence: Optional[float] = None 
+    tagging_confidence: Optional[float] = None
     tags_preview: List[str] = Field(default_factory=list)
     total_operations_count: int = 0
     completed_operations_count: int = 0

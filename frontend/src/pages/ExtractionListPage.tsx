@@ -21,6 +21,12 @@ export function ExtractionListPage() {
     }
   }
 
+  const handleBulkUpload = async (documentIds: string[]) => {
+    console.log(`Successfully uploaded ${documentIds.length} documents:`, documentIds)
+    // Refresh the document list to show the new documents
+    window.location.reload()
+  }
+
   const handleDocumentSelect = (document: DocumentInfo) => {
     // Navigate to detail view
     navigate(`/extract/detail/${document.document_id}`)
@@ -49,6 +55,7 @@ export function ExtractionListPage() {
       title="정보 추출"
       description="문서에서 구조화된 정보를 추출하고 관리하세요"
       onUpload={handleUpload}
+      onBulkUpload={handleBulkUpload}
       onDocumentSelect={handleDocumentSelect}
       onSingleOperation={handleSingleOperation}
       onBatchOperation={handleBatchOperation}

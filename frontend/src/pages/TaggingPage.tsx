@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { TaggingResultsDisplay } from '@/components/TaggingResultsDisplay'
-import { uploadDocument, tagDocument, checkHealth, getDocument } from '@/services/api'
+import { uploadDocument, tagDocument, checkHealth, getDocument, getTaggingResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
 import { Loader2, Upload, FileText, Zap, Play, Tags, ArrowLeft } from 'lucide-react'
 
@@ -38,8 +38,21 @@ export function TaggingPage() {
           const documentData = await getDocument(id)
           setDocument(documentData)
           
+          // Try to load existing tagging results
+          try {
+            console.log('Attempting to load tagging results for document:', id)
+            const taggingData = await getTaggingResult(id)
+            if (taggingData && taggingData.result) {
+              console.log('Found existing tagging results:', taggingData)
+              setResult(taggingData)
+            }
+          } catch (err) {
+            console.log('No existing tagging results found:', err)
+            // This is expected if no results exist yet
+          }
+          
           // Auto-start processing if 'start=true' query parameter
-          if (searchParams.get('start') === 'true') {
+          if (searchParams.get('start') === 'true' && !result) {
             // Auto-start tagging process
             console.log('Auto-starting tagging for document:', id)
             // TODO: Start tagging automatically

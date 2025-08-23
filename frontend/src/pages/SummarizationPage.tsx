@@ -13,7 +13,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { StatusIndicator } from '@/components/ui/status-indicator'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
-import { uploadDocument, summarizeDocument, checkHealth, getDocument } from '@/services/api'
+import { uploadDocument, summarizeDocument, checkHealth, getDocument, getSummarizationResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
 import { Loader2, Upload, FileText, Zap, Play, ArrowLeft } from 'lucide-react'
 
@@ -62,14 +62,28 @@ export function SummarizationPage() {
           const documentData = await getDocument(id)
           setDocument(documentData)
           
+          // Try to load existing summarization results
+          try {
+            console.log('Attempting to load summarization results for document:', id)
+            const summaryData = await getSummarizationResult(id)
+            if (summaryData && summaryData.result) {
+              console.log('Found existing summarization results:', summaryData)
+              setResult(summaryData)
+            }
+          } catch (err) {
+            console.log('No existing summarization results found:', err)
+            // This is expected if no results exist yet
+          }
+          
           // Auto-start processing if 'start=true' query parameter
-          if (searchParams.get('start') === 'true') {
+          if (searchParams.get('start') === 'true' && !result) {
             // Auto-start summarization process
             console.log('Auto-starting summarization for document:', id)
             // TODO: Start summarization automatically
           }
         } catch (error) {
           console.error('Failed to load document:', error)
+          addToast('destructive', 'Failed to load document', 'Please try again or return to the list')
         }
       }
       
@@ -134,6 +148,23 @@ export function SummarizationPage() {
       }
 
       console.log('Processing with summarization...')
+      
+      // Update cached document status to show "IN_PROGRESS"
+      try {
+        const cached = localStorage.getItem('documentListCache')
+        if (cached) {
+          const docs = JSON.parse(cached)
+          const docIndex = docs.findIndex((d: any) => d.document_id === fileId)
+          if (docIndex >= 0) {
+            docs[docIndex].summary_status = 'IN_PROGRESS'
+            localStorage.setItem('documentListCache', JSON.stringify(docs))
+            console.log('Updated cached document status to IN_PROGRESS')
+          }
+        }
+      } catch (e) {
+        console.error('Failed to update cache:', e)
+      }
+      
       const apiResponse = await summarizeDocument({
         ...baseRequest,
         length: summaryLength,

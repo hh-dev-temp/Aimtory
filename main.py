@@ -36,7 +36,7 @@ else:
 # Initialize database connection on startup
 @app.on_event("startup")
 async def startup_event():
-    """Initialize database connection"""
+    """Initialize database connection and AI providers"""
     print("Starting Aimtory Document AI API...")
     
     # Try to connect to Supabase (will fall back to mock if not available)
@@ -46,6 +46,12 @@ async def startup_event():
     else:
         print("WARNING Using mock data storage (Supabase not configured)")
         print("   To connect to Supabase, set SUPABASE_URL and SUPABASE_ANON_KEY environment variables")
+    
+    # Pre-initialize AI providers to avoid blocking on first request
+    from app.services.ai_provider import initialize_providers
+    print("Initializing AI providers...")
+    initialize_providers()
+    print("AI providers ready")
 
 @app.on_event("shutdown")
 async def shutdown_event():

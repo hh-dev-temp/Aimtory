@@ -12,7 +12,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { StatusIndicator, ProcessingStatus } from '@/components/ui/status-indicator'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
-import { uploadDocument, extractDocument, checkHealth, getDocument } from '@/services/api'
+import { uploadDocument, extractDocument, checkHealth, getDocument, getExtractionResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
 import { Loader2, Upload, FileText, Zap, Play, ArrowLeft } from 'lucide-react'
 
@@ -58,15 +58,28 @@ export function ExtractionPage() {
           const documentData = await getDocument(id)
           setDocument(documentData)
           
+          // Try to load existing extraction results
+          try {
+            console.log('Attempting to load extraction results for document:', id)
+            const extractionData = await getExtractionResult(id)
+            if (extractionData && extractionData.result) {
+              console.log('Found existing extraction results:', extractionData)
+              setResult(extractionData)
+            }
+          } catch (err) {
+            console.log('No existing extraction results found:', err)
+            // This is expected if no results exist yet
+          }
+          
           // Auto-start processing if 'start=true' query parameter
-          if (searchParams.get('start') === 'true') {
+          if (searchParams.get('start') === 'true' && !result) {
             // Auto-start extraction process
             console.log('Auto-starting extraction for document:', id)
             // TODO: Start extraction automatically
           }
         } catch (error) {
           console.error('Failed to load document:', error)
-          // Handle error - maybe navigate back to list or show error message
+          addToast('destructive', 'Failed to load document', 'Please try again or return to the list')
         }
       }
       
@@ -144,6 +157,22 @@ export function ExtractionPage() {
         }
       }
 
+      // Update cached document status to show "IN_PROGRESS"
+      try {
+        const cached = localStorage.getItem('documentListCache')
+        if (cached) {
+          const docs = JSON.parse(cached)
+          const docIndex = docs.findIndex((d: any) => d.document_id === fileId)
+          if (docIndex >= 0) {
+            docs[docIndex].extraction_status = 'IN_PROGRESS'
+            localStorage.setItem('documentListCache', JSON.stringify(docs))
+            console.log('Updated cached document status to IN_PROGRESS')
+          }
+        }
+      } catch (e) {
+        console.error('Failed to update cache:', e)
+      }
+      
       const apiResponse = await extractDocument(baseRequest)
       setProcessingStep('complete')
       setResult(apiResponse)

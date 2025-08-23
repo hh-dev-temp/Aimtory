@@ -1,6 +1,8 @@
 import os
 import time
 import json
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Dict, Any, Optional
 import google.generativeai as genai
 from datetime import datetime
@@ -18,7 +20,7 @@ from app.services.ai_provider import (
 
 
 class GeminiProvider:
-    """Real Gemini AI provider implementation"""
+    """Real Gemini AI provider implementation with async support"""
     
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY")
@@ -27,6 +29,19 @@ class GeminiProvider:
         
         genai.configure(api_key=self.api_key)
         self.model = genai.GenerativeModel('gemini-2.5-flash-lite')
+        # Thread pool for blocking operations - increase workers for better concurrency
+        self._executor = ThreadPoolExecutor(max_workers=10)
+        
+        # Pre-initialize the file client to avoid blocking on first upload
+        # This forces the client initialization to happen during provider creation
+        # rather than during the first request
+        try:
+            from google.generativeai.client import get_default_file_client
+            # Force client initialization by calling it once
+            _ = get_default_file_client()
+            print("[GEMINI] File client pre-initialized successfully")
+        except Exception as e:
+            print(f"[GEMINI] Warning: Could not pre-initialize file client: {e}")
     
     def _load_file_from_storage(self, storage: StorageRef) -> bytes:
         """Load file from storage (local or MinIO)"""
@@ -37,7 +52,7 @@ class GeminiProvider:
             # TODO: Implement MinIO file loading
             raise NotImplementedError("MinIO loading not yet implemented")
     
-    def extract(
+    async def extract(
         self,
         *,
         storage: StorageRef,
@@ -45,12 +60,19 @@ class GeminiProvider:
         schema: Optional[List[str]] = None,
         metadata: Optional[Dict[str, Any]] = None
     ) -> ExtractionResult:
-        """Extract structured data from document using Gemini"""
+        """Extract structured data from document using Gemini (async)"""
         start_time = time.time()
         
         try:
-            # Simple direct file upload - exactly what works in Swagger
-            uploaded_file = genai.upload_file(storage.path_or_key)
+            # Run blocking Gemini operations in thread pool
+            loop = asyncio.get_event_loop()
+            
+            # Upload file in thread pool to avoid blocking
+            uploaded_file = await loop.run_in_executor(
+                self._executor,
+                genai.upload_file,
+                storage.path_or_key
+            )
             
             # Simple extraction prompt
             prompt = """
@@ -67,8 +89,12 @@ class GeminiProvider:
             Be thorough and extract real values from the document.
             """
             
-            # Generate response
-            response = self.model.generate_content([uploaded_file, prompt])
+            # Generate response in thread pool to avoid blocking
+            response = await loop.run_in_executor(
+                self._executor,
+                self.model.generate_content,
+                [uploaded_file, prompt]
+            )
             
             # Parse response
             try:
@@ -115,9 +141,13 @@ class GeminiProvider:
                 ]
                 parsed_response = {"error": f"JSON parse error: {str(e)}", "raw_response": response.text}
             
-            # Clean up uploaded file
+            # Clean up uploaded file (async)
             try:
-                genai.delete_file(uploaded_file.name)
+                await loop.run_in_executor(
+                    self._executor,
+                    genai.delete_file,
+                    uploaded_file.name
+                )
             except:
                 pass
             
@@ -149,7 +179,7 @@ class GeminiProvider:
                 elapsed_ms=elapsed_ms
             )
     
-    def summarize(
+    async def summarize(
         self,
         *,
         storage: StorageRef,
@@ -158,11 +188,13 @@ class GeminiProvider:
         custom_style: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None
     ) -> SummarizationResult:
-        """Generate document summary using Gemini"""
+        """Generate document summary using Gemini (async)"""
         start_time = time.time()
         
         try:
-            # Simple direct file upload - same as extract method that works
+            # Run blocking operations in thread pool
+            loop = asyncio.get_event_loop()
+            
             print(f"[GEMINI DEBUG] Summarize - Uploading file: {storage.path_or_key}")
             # Check if file exists and get basic info
             import os
@@ -172,7 +204,12 @@ class GeminiProvider:
             else:
                 print(f"[GEMINI DEBUG] File does not exist!")
                 
-            uploaded_file = genai.upload_file(storage.path_or_key)
+            # Upload file in thread pool to avoid blocking
+            uploaded_file = await loop.run_in_executor(
+                self._executor,
+                genai.upload_file,
+                storage.path_or_key
+            )
             print(f"[GEMINI DEBUG] Summarize - File uploaded successfully: {uploaded_file.name}")
             print(f"[GEMINI DEBUG] Summarize - Custom style: {custom_style[:100] if custom_style else None}")
             
@@ -206,13 +243,21 @@ class GeminiProvider:
             else:
                 summary = ""
             
-            # Generate response
-            response = self.model.generate_content([uploaded_file, prompt])
+            # Generate response in thread pool to avoid blocking
+            response = await loop.run_in_executor(
+                self._executor,
+                self.model.generate_content,
+                [uploaded_file, prompt]
+            )
             summary += response.text.strip()
             
-            # Clean up uploaded file
+            # Clean up uploaded file (async)
             try:
-                genai.delete_file(uploaded_file.name)
+                await loop.run_in_executor(
+                    self._executor,
+                    genai.delete_file,
+                    uploaded_file.name
+                )
             except:
                 pass
             
@@ -238,19 +283,26 @@ class GeminiProvider:
                 elapsed_ms=elapsed_ms
             )
     
-    def tag(
+    async def tag(
         self,
         *,
         storage: StorageRef,
         taxonomy: Optional[List[str]] = None,
         metadata: Optional[Dict[str, Any]] = None
     ) -> TaggingResult:
-        """Generate document tags using Gemini"""
+        """Generate document tags using Gemini (async)"""
         start_time = time.time()
         
         try:
-            # Simple direct file upload - same as extract method that works
-            uploaded_file = genai.upload_file(storage.path_or_key)
+            # Run blocking operations in thread pool
+            loop = asyncio.get_event_loop()
+            
+            # Upload file in thread pool to avoid blocking
+            uploaded_file = await loop.run_in_executor(
+                self._executor,
+                genai.upload_file,
+                storage.path_or_key
+            )
             
             # Create tagging prompt
             if taxonomy:
@@ -286,8 +338,12 @@ class GeminiProvider:
                 Use Korean tags when appropriate. Confidence should be between 0.0 and 1.0.
                 """
             
-            # Generate response
-            response = self.model.generate_content([uploaded_file, prompt])
+            # Generate response in thread pool to avoid blocking
+            response = await loop.run_in_executor(
+                self._executor,
+                self.model.generate_content,
+                [uploaded_file, prompt]
+            )
             
             # Parse JSON response
             try:
@@ -307,9 +363,13 @@ class GeminiProvider:
                     {"label": "분석필요", "confidence": 0.6}
                 ]
             
-            # Clean up uploaded file
+            # Clean up uploaded file (async)
             try:
-                genai.delete_file(uploaded_file.name)
+                await loop.run_in_executor(
+                    self._executor,
+                    genai.delete_file,
+                    uploaded_file.name
+                )
             except:
                 pass
             
@@ -333,7 +393,7 @@ class GeminiProvider:
                 elapsed_ms=elapsed_ms
             )
 
-    def chat(
+    async def chat(
         self,
         *,
         storage: StorageRef,
@@ -341,13 +401,20 @@ class GeminiProvider:
         context: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None
     ) -> ChatResult:
-        """Answer specific questions about document - optimized for chat"""
+        """Answer specific questions about document - optimized for chat (async)"""
         print(f"[GEMINI DEBUG] chat() method called with question: {question}")
         start_time = time.time()
         
         try:
-            # Upload file to Gemini
-            uploaded_file = genai.upload_file(storage.path_or_key)
+            # Run blocking operations in thread pool
+            loop = asyncio.get_event_loop()
+            
+            # Upload file in thread pool to avoid blocking
+            uploaded_file = await loop.run_in_executor(
+                self._executor,
+                genai.upload_file,
+                storage.path_or_key
+            )
             
             # More effective prompt structure
             prompt = f"""문서를 분석하여 다음 질문에 정확하게 답변하세요.
@@ -379,13 +446,21 @@ class GeminiProvider:
                 generation_config=generation_config
             )
             
-            # Generate response
-            response = model.generate_content([uploaded_file, prompt])
+            # Generate response in thread pool to avoid blocking
+            response = await loop.run_in_executor(
+                self._executor,
+                model.generate_content,
+                [uploaded_file, prompt]
+            )
             answer = response.text.strip()
             
-            # Clean up uploaded file
+            # Clean up uploaded file (async)
             try:
-                genai.delete_file(uploaded_file.name)
+                await loop.run_in_executor(
+                    self._executor,
+                    genai.delete_file,
+                    uploaded_file.name
+                )
             except:
                 pass
             

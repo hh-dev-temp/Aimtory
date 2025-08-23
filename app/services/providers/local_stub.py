@@ -1,4 +1,5 @@
 import time
+import asyncio
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 
@@ -9,6 +10,7 @@ from app.services.ai_provider import (
     ExtractionResult, 
     SummarizationResult, 
     TaggingResult,
+    ChatResult,
     FieldItem
 )
 
@@ -19,7 +21,7 @@ class LocalProviderStub:
     def __init__(self, base_url: Optional[str] = None):
         self.base_url = base_url or "http://localhost:8001"
     
-    def extract(
+    async def extract(
         self,
         *,
         storage: StorageRef,
@@ -30,8 +32,8 @@ class LocalProviderStub:
         """Mock extraction following client workflow specifications"""
         start_time = time.time()
         
-        # Simulate processing delay
-        time.sleep(0.1)
+        # Simulate processing delay (async)
+        await asyncio.sleep(0.1)
         
         # Determine user type from metadata
         is_new_user = metadata.get("is_new_user", True) if metadata else True
@@ -84,7 +86,7 @@ class LocalProviderStub:
             elapsed_ms=elapsed_ms
         )
     
-    def summarize(
+    async def summarize(
         self,
         *,
         storage: StorageRef,
@@ -129,7 +131,7 @@ class LocalProviderStub:
             elapsed_ms=elapsed_ms
         )
     
-    def tag(
+    async def tag(
         self,
         *,
         storage: StorageRef,
@@ -159,5 +161,44 @@ class LocalProviderStub:
             tags=mock_tags,
             provider="local_stub",
             model="mock_tagger_v1",
+            elapsed_ms=elapsed_ms
+        )
+    
+    async def chat(
+        self,
+        *,
+        storage: StorageRef,
+        question: str,
+        context: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None
+    ) -> ChatResult:
+        """Mock chat responses for testing"""
+        start_time = time.time()
+        time.sleep(0.02)  # Quick mock response
+        
+        # Pattern-based mock responses
+        question_lower = question.lower()
+        
+        if any(word in question_lower for word in ["금액", "amount", "가격", "price", "총액", "total"]):
+            answer = "총 금액은 125,000원입니다."
+        elif any(word in question_lower for word in ["회사", "company", "업체", "기업"]):
+            answer = "발행업체는 ACME 주식회사입니다."
+        elif any(word in question_lower for word in ["날짜", "date", "언제", "when"]):
+            answer = "발행일은 2025년 8월 20일입니다."
+        elif any(word in question_lower for word in ["서비스", "service", "내용", "content"]):
+            answer = "웹 애플리케이션 개발 서비스입니다."
+        elif any(word in question_lower for word in ["연락", "contact", "전화", "phone"]):
+            answer = "연락처는 010-1234-5678입니다."
+        else:
+            answer = f"'{question}'에 대한 정보를 문서에서 찾고 있습니다."
+        
+        elapsed_ms = int((time.time() - start_time) * 1000)
+        
+        return ChatResult(
+            file_id=metadata.get("file_id", "unknown") if metadata else "unknown",
+            answer=answer,
+            confidence=0.80,
+            provider="local_stub", 
+            model="mock_chat_v1",
             elapsed_ms=elapsed_ms
         )

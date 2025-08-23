@@ -21,6 +21,12 @@ export function TaggingListPage() {
     }
   }
 
+  const handleBulkUpload = async (documentIds: string[]) => {
+    console.log(`Successfully uploaded ${documentIds.length} documents:`, documentIds)
+    // Refresh the document list to show the new documents
+    window.location.reload()
+  }
+
   const handleDocumentSelect = (document: DocumentInfo) => {
     // Navigate to detail view
     navigate(`/tag/detail/${document.document_id}`)
@@ -49,6 +55,7 @@ export function TaggingListPage() {
       title="문서 태깅"
       description="문서에 자동으로 태깅을 생성하고 관리하세요"
       onUpload={handleUpload}
+      onBulkUpload={handleBulkUpload}
       onDocumentSelect={handleDocumentSelect}
       onSingleOperation={handleSingleOperation}
       onBatchOperation={handleBatchOperation}
