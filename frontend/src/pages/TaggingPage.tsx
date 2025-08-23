@@ -35,27 +35,55 @@ export function TaggingPage() {
     if (id) {
       const loadDocument = async () => {
         try {
+          // Load document info first
           const documentData = await getDocument(id)
           setDocument(documentData)
           
-          // Try to load existing tagging results
+          // Try to load existing tagging results - PERSISTENCE FIX
           try {
             console.log('Attempting to load tagging results for document:', id)
             const taggingData = await getTaggingResult(id)
             if (taggingData && taggingData.result) {
               console.log('Found existing tagging results:', taggingData)
               setResult(taggingData)
+              // Also update shared state for cross-tab consistency
+              const sharedState = await import('@/utils/sharedState')
+              sharedState.sharedProcessingState.setTaggingResult(id, taggingData)
+            } else {
+              console.log('No tagging results found in API, checking shared state...')
+              // Fallback: Check shared state for results
+              const sharedState = await import('@/utils/sharedState')
+              const sharedResult = sharedState.sharedProcessingState.getTaggingResult(id)
+              if (sharedResult) {
+                console.log('Found results in shared state:', sharedResult)
+                setResult(sharedResult)
+              } else {
+                setResult(null)
+              }
             }
           } catch (err) {
-            console.log('No existing tagging results found:', err)
-            // This is expected if no results exist yet
+            console.log('API call failed, checking shared state as fallback:', err)
+            // Fallback: Check shared state for results
+            try {
+              const sharedState = await import('@/utils/sharedState')
+              const sharedResult = sharedState.sharedProcessingState.getTaggingResult(id)
+              if (sharedResult) {
+                console.log('Found results in shared state fallback:', sharedResult)
+                setResult(sharedResult)
+              } else {
+                setResult(null)
+              }
+            } catch (sharedErr) {
+              console.error('Failed to check shared state:', sharedErr)
+              setResult(null)
+            }
           }
           
-          // Auto-start processing if 'start=true' query parameter
+          // Auto-start processing if 'start=true' query parameter and no existing results
           if (searchParams.get('start') === 'true' && !result) {
-            // Auto-start tagging process
             console.log('Auto-starting tagging for document:', id)
-            // TODO: Start tagging automatically
+            // Small delay to ensure component is ready
+            setTimeout(() => processDocument(), 100)
           }
         } catch (error) {
           console.error('Failed to load document:', error)
@@ -64,7 +92,7 @@ export function TaggingPage() {
       
       loadDocument()
     }
-  }, [id, searchParams])
+  }, [id, searchParams]) // Remove result from deps to avoid infinite loops
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
@@ -125,6 +153,12 @@ export function TaggingPage() {
       console.log('Processing with tagging...')
       const apiResponse = await tagDocument(baseRequest)
       setResult(apiResponse)
+      
+      // PERSISTENCE FIX: Save results to shared state for cross-tab persistence
+      const sharedState = await import('@/utils/sharedState')
+      sharedState.sharedProcessingState.setTaggingResult(fileId, apiResponse)
+      console.log('Saved tagging results to shared state for document:', fileId)
+      
       console.log('Processing complete:', apiResponse)
 
       // Set document object so chat tab becomes enabled

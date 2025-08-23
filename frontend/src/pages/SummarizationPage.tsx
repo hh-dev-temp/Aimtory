@@ -59,27 +59,55 @@ export function SummarizationPage() {
     if (id) {
       const loadDocument = async () => {
         try {
+          // Load document info first
           const documentData = await getDocument(id)
           setDocument(documentData)
           
-          // Try to load existing summarization results
+          // Try to load existing summarization results - PERSISTENCE FIX
           try {
             console.log('Attempting to load summarization results for document:', id)
             const summaryData = await getSummarizationResult(id)
             if (summaryData && summaryData.result) {
               console.log('Found existing summarization results:', summaryData)
               setResult(summaryData)
+              // Also update shared state for cross-tab consistency
+              const sharedState = await import('@/utils/sharedState')
+              sharedState.sharedProcessingState.setSummarizationResult(id, summaryData)
+            } else {
+              console.log('No summarization results found in API, checking shared state...')
+              // Fallback: Check shared state for results
+              const sharedState = await import('@/utils/sharedState')
+              const sharedResult = sharedState.sharedProcessingState.getSummarizationResult(id)
+              if (sharedResult) {
+                console.log('Found results in shared state:', sharedResult)
+                setResult(sharedResult)
+              } else {
+                setResult(null)
+              }
             }
           } catch (err) {
-            console.log('No existing summarization results found:', err)
-            // This is expected if no results exist yet
+            console.log('API call failed, checking shared state as fallback:', err)
+            // Fallback: Check shared state for results
+            try {
+              const sharedState = await import('@/utils/sharedState')
+              const sharedResult = sharedState.sharedProcessingState.getSummarizationResult(id)
+              if (sharedResult) {
+                console.log('Found results in shared state fallback:', sharedResult)
+                setResult(sharedResult)
+              } else {
+                setResult(null)
+              }
+            } catch (sharedErr) {
+              console.error('Failed to check shared state:', sharedErr)
+              setResult(null)
+            }
           }
           
-          // Auto-start processing if 'start=true' query parameter
+          // Auto-start processing if 'start=true' query parameter and no existing results
           if (searchParams.get('start') === 'true' && !result) {
-            // Auto-start summarization process
             console.log('Auto-starting summarization for document:', id)
-            // TODO: Start summarization automatically
+            // Small delay to ensure component is ready
+            setTimeout(() => processDocument(), 100)
           }
         } catch (error) {
           console.error('Failed to load document:', error)
@@ -89,7 +117,7 @@ export function SummarizationPage() {
       
       loadDocument()
     }
-  }, [id, searchParams])
+  }, [id, searchParams]) // Remove result from deps to avoid infinite loops
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
@@ -172,6 +200,12 @@ export function SummarizationPage() {
         custom_style: summaryStyle === 'Custom' ? customStyleText : undefined
       })
       setResult(apiResponse)
+      
+      // PERSISTENCE FIX: Save results to shared state for cross-tab persistence
+      const sharedState = await import('@/utils/sharedState')
+      sharedState.sharedProcessingState.setSummarizationResult(fileId, apiResponse)
+      console.log('Saved summarization results to shared state for document:', fileId)
+      
       console.log('Processing complete:', apiResponse)
 
       // Set document object so chat tab becomes enabled

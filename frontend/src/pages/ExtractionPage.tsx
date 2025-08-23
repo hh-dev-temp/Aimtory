@@ -55,27 +55,55 @@ export function ExtractionPage() {
     if (id) {
       const loadDocument = async () => {
         try {
+          // Load document info first
           const documentData = await getDocument(id)
           setDocument(documentData)
           
-          // Try to load existing extraction results
+          // Try to load existing extraction results - THIS IS THE KEY FIX
           try {
             console.log('Attempting to load extraction results for document:', id)
             const extractionData = await getExtractionResult(id)
             if (extractionData && extractionData.result) {
               console.log('Found existing extraction results:', extractionData)
               setResult(extractionData)
+              // Also update shared state for cross-tab consistency
+              const sharedState = await import('@/utils/sharedState')
+              sharedState.sharedProcessingState.setExtractionResult(id, extractionData)
+            } else {
+              console.log('No extraction results found in API, checking shared state...')
+              // Fallback: Check shared state for results
+              const sharedState = await import('@/utils/sharedState')
+              const sharedResult = sharedState.sharedProcessingState.getExtractionResult(id)
+              if (sharedResult) {
+                console.log('Found results in shared state:', sharedResult)
+                setResult(sharedResult)
+              } else {
+                setResult(null)
+              }
             }
           } catch (err) {
-            console.log('No existing extraction results found:', err)
-            // This is expected if no results exist yet
+            console.log('API call failed, checking shared state as fallback:', err)
+            // Fallback: Check shared state for results
+            try {
+              const sharedState = await import('@/utils/sharedState')
+              const sharedResult = sharedState.sharedProcessingState.getExtractionResult(id)
+              if (sharedResult) {
+                console.log('Found results in shared state fallback:', sharedResult)
+                setResult(sharedResult)
+              } else {
+                setResult(null)
+              }
+            } catch (sharedErr) {
+              console.error('Failed to check shared state:', sharedErr)
+              setResult(null)
+            }
           }
           
-          // Auto-start processing if 'start=true' query parameter
+          // Auto-start processing if 'start=true' query parameter and no existing results
           if (searchParams.get('start') === 'true' && !result) {
-            // Auto-start extraction process
             console.log('Auto-starting extraction for document:', id)
-            // TODO: Start extraction automatically
+            // Small delay to ensure component is ready
+            setTimeout(() => processDocument(), 100)
           }
         } catch (error) {
           console.error('Failed to load document:', error)
@@ -85,7 +113,7 @@ export function ExtractionPage() {
       
       loadDocument()
     }
-  }, [id, searchParams])
+  }, [id, searchParams]) // Remove result from deps to avoid infinite loops
 
   const handleFileSelect = (file: File) => {
     setSelectedFile(file)
@@ -176,6 +204,11 @@ export function ExtractionPage() {
       const apiResponse = await extractDocument(baseRequest)
       setProcessingStep('complete')
       setResult(apiResponse)
+      
+      // PERSISTENCE FIX: Save results to shared state for cross-tab persistence
+      const sharedState = await import('@/utils/sharedState')
+      sharedState.sharedProcessingState.setExtractionResult(fileId, apiResponse)
+      console.log('Saved extraction results to shared state for document:', fileId)
       
       // Show success notification
       addToast('success', '추출 완료!', `${apiResponse.result?.field_count || 0}개의 필드를 성공적으로 추출했습니다.`)
