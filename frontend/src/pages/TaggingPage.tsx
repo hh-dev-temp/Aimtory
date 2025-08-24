@@ -7,9 +7,10 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { TaggingResultsDisplay } from '@/components/TaggingResultsDisplay'
+import { SendToExternalDialog } from '@/components/SendToExternalDialog'
 import { uploadDocument, tagDocument, checkHealth, getDocument, getTaggingResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
-import { Loader2, Upload, FileText, Zap, Play, Tags, ArrowLeft } from 'lucide-react'
+import { Loader2, Upload, FileText, Zap, Play, Tags, ArrowLeft, ExternalLink } from 'lucide-react'
 
 export function TaggingPage() {
   const { id } = useParams()
@@ -24,6 +25,7 @@ export function TaggingPage() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
+  const [isExternalDialogOpen, setIsExternalDialogOpen] = useState(false)
 
   // Check backend status on load
   useEffect(() => {
@@ -360,8 +362,8 @@ export function TaggingPage() {
               )}
             </CardContent>
           </Card>
-        ) : (
-          /* Results Section */
+        ) : result ? (
+          /* Results Section - Buttons Above Content */
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -373,6 +375,27 @@ export function TaggingPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {/* Action Buttons - Above Content */}
+              <div className="flex gap-3 mb-6">
+                <Button 
+                  onClick={() => setIsExternalDialogOpen(true)}
+                  className="flex items-center gap-2"
+                  variant="default"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  외부 API로 전송
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setResult(null)
+                  }}
+                  variant="outline"
+                >
+                  재생성
+                </Button>
+              </div>
+              
+              {/* Results Content */}
               {result.result ? (
                 <TaggingResultsDisplay result={result.result} />
               ) : (
@@ -385,27 +408,11 @@ export function TaggingPage() {
                   </pre>
                 </div>
               )}
-              <div className="flex gap-3 mt-6">
-                <Button 
-                  onClick={() => {
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  재생성
-                </Button>
-                <Button 
-                  onClick={() => {
-                    setSelectedFile(null)
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  새 문서
-                </Button>
-              </div>
             </CardContent>
           </Card>
+        ) : (
+          /* No Results State */
+          <div></div>
         )}
       </div>
     </DetailViewPanel>
@@ -423,6 +430,33 @@ export function TaggingPage() {
   )
 
   return (
-    <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
+    <>
+      <DetailView leftPanel={leftPanel} rightPanel={rightPanel} />
+      
+      {/* External API Dialog */}
+      {result && (
+        <SendToExternalDialog
+          isOpen={isExternalDialogOpen}
+          onClose={() => setIsExternalDialogOpen(false)}
+          data={{
+            document_id: id || document?.document_id || 'unknown',
+            type: 'tags',
+            content: result.result?.tags || [],
+            metadata: {
+              user_id: 'current_user',
+              username: 'current_username',
+              filename: document?.filename || selectedFile?.name,
+              processing_time: result.processing_time_ms
+            }
+          }}
+          onSuccess={(result) => {
+            console.log('Tags sent successfully:', result)
+          }}
+          onError={(error) => {
+            console.error('Failed to send tags:', error)
+          }}
+        />
+      )}
+    </>
   )
 }

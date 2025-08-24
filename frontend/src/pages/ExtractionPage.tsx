@@ -12,9 +12,10 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { StatusIndicator, ProcessingStatus } from '@/components/ui/status-indicator'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { ExtractionResultsTable } from '@/components/ExtractionResultsTable'
+import { SendToExternalDialog } from '@/components/SendToExternalDialog'
 import { uploadDocument, extractDocument, checkHealth, getDocument, getExtractionResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
-import { Loader2, Upload, FileText, Zap, Play, ArrowLeft } from 'lucide-react'
+import { Loader2, Upload, FileText, Zap, Play, ArrowLeft, ExternalLink } from 'lucide-react'
 
 export function ExtractionPage() {
   const { id } = useParams()
@@ -35,6 +36,7 @@ export function ExtractionPage() {
   const [processingStep, setProcessingStep] = useState<'idle' | 'uploading' | 'processing' | 'complete'>('idle')
   const [sharedProcessingStatus, setSharedProcessingStatus] = useState<{isProcessing: boolean, processingType?: string} | null>(null)
   const [isLoadingDocument, setIsLoadingDocument] = useState(false)
+  const [isExternalDialogOpen, setIsExternalDialogOpen] = useState(false)
 
   // Toast management functions
   const addToast = (variant: 'success' | 'destructive' | 'warning' | 'info', title: string, description?: string) => {
@@ -358,8 +360,16 @@ export function ExtractionPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <ExtractionResultsTable result={result.result} />
-              <div className="flex gap-3 mt-6">
+              {/* Action Buttons - Above Content */}
+              <div className="flex gap-3 mb-6">
+                <Button 
+                  onClick={() => setIsExternalDialogOpen(true)}
+                  className="flex items-center gap-2"
+                  variant="default"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  외부 API로 전송
+                </Button>
                 <Button 
                   onClick={() => {
                     setResult(null)
@@ -368,16 +378,10 @@ export function ExtractionPage() {
                 >
                   재추출
                 </Button>
-                <Button 
-                  onClick={() => {
-                    setSelectedFile(null)
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  새 문서
-                </Button>
               </div>
+              
+              {/* Results Content */}
+              <ExtractionResultsTable result={result.result} />
             </CardContent>
           </Card>
         ) : (document && !selectedFile) || (id && sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'extract') || (id && isLoadingDocument) ? (
@@ -585,6 +589,31 @@ export function ExtractionPage() {
           />
         ))}
       </ToastContainer>
+
+      {/* External API Dialog */}
+      {result && (
+        <SendToExternalDialog
+          isOpen={isExternalDialogOpen}
+          onClose={() => setIsExternalDialogOpen(false)}
+          data={{
+            document_id: id || document?.document_id || 'unknown',
+            type: 'extraction',
+            content: result.result.extracted_fields || [],
+            metadata: {
+              user_id: 'current_user', // TODO: Get from auth context
+              username: 'current_username', // TODO: Get from auth context  
+              filename: document?.filename || selectedFile?.name,
+              processing_time: result.processing_time_ms
+            }
+          }}
+          onSuccess={(result) => {
+            addToast('success', '전송 완료', `${result.successful}/${result.total_endpoints} 엔드포인트로 성공적으로 전송되었습니다.`)
+          }}
+          onError={(error) => {
+            addToast('destructive', '전송 실패', error)
+          }}
+        />
+      )}
     </ErrorBoundary>
   )
 }

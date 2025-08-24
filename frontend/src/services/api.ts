@@ -261,3 +261,63 @@ export const getTaggingResult = async (documentId: string) => {
   const response = await api.get(`/api/ai/results/tagging/${documentId}`)
   return response.data
 }
+
+// External API Integration
+export interface ExternalEndpoint {
+  url: string
+  headers?: Record<string, string>
+  timeout?: number
+}
+
+export interface SendExtractionRequest {
+  document_id: string
+  extracted_fields: any[]
+  endpoints: ExternalEndpoint[]
+  metadata?: Record<string, any>
+}
+
+export interface SendSummaryRequest {
+  document_id: string
+  summary_text: string
+  endpoints: ExternalEndpoint[]
+  metadata?: Record<string, any>
+}
+
+export interface SendTagsRequest {
+  document_id: string
+  tags: any[]
+  endpoints: ExternalEndpoint[]
+  metadata?: Record<string, any>
+}
+
+export interface TransmissionResult {
+  endpoint: string
+  status: 'success' | 'failed'
+  status_code?: number
+  response?: string
+  error?: string
+}
+
+export interface SendResponse {
+  document_id: string
+  transmission_id: string
+  results: TransmissionResult[]
+  total_endpoints: number
+  successful: number
+  failed: number
+}
+
+export const sendExtractionToExternal = async (request: SendExtractionRequest): Promise<SendResponse> => {
+  const response = await api.post('/api/external/send/extraction', request)
+  return response.data
+}
+
+export const sendSummaryToExternal = async (request: SendSummaryRequest): Promise<SendResponse> => {
+  const response = await api.post('/api/external/send/summary', request)
+  return response.data
+}
+
+export const sendTagsToExternal = async (request: SendTagsRequest): Promise<SendResponse> => {
+  const response = await api.post('/api/external/send/tags', request)
+  return response.data
+}

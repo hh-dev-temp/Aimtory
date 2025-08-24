@@ -13,9 +13,10 @@ import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { StatusIndicator } from '@/components/ui/status-indicator'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { SummarizationResultsDisplay } from '@/components/SummarizationResultsDisplay'
+import { SendToExternalDialog } from '@/components/SendToExternalDialog'
 import { uploadDocument, summarizeDocument, checkHealth, getDocument, getSummarizationResult } from '@/services/api'
 import type { DocumentInfo } from '@/services/api'
-import { Loader2, Upload, FileText, Zap, Play, ArrowLeft, MessageSquare } from 'lucide-react'
+import { Loader2, Upload, FileText, Zap, Play, ArrowLeft, MessageSquare, ExternalLink } from 'lucide-react'
 
 export function SummarizationPage() {
   const { id } = useParams()
@@ -36,11 +37,12 @@ export function SummarizationPage() {
   
   // Summarization options
   const [summaryLength, setSummaryLength] = useState('m')
-  const [summaryStyle, setSummaryStyle] = useState('formal')
+  const [summaryStyle, setSummaryStyle] = useState('Formal')
   const [customStyleText, setCustomStyleText] = useState('')
   
   // UI state
   const [toasts, setToasts] = useState<Array<{id: string, variant: any, title: string, description?: string}>>([])
+  const [isExternalDialogOpen, setIsExternalDialogOpen] = useState(false)
 
   // Toast management functions
   const addToast = (variant: 'success' | 'destructive' | 'warning' | 'info', title: string, description?: string) => {
@@ -343,8 +345,16 @@ export function SummarizationPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <SummarizationResultsDisplay result={result.result} />
-              <div className="flex gap-3 mt-6">
+              {/* Action Buttons - Above Content */}
+              <div className="flex gap-3 mb-6">
+                <Button 
+                  onClick={() => setIsExternalDialogOpen(true)}
+                  className="flex items-center gap-2"
+                  variant="default"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  외부 API로 전송
+                </Button>
                 <Button 
                   onClick={() => {
                     setResult(null)
@@ -353,16 +363,10 @@ export function SummarizationPage() {
                 >
                   재요약
                 </Button>
-                <Button 
-                  onClick={() => {
-                    setSelectedFile(null)
-                    setResult(null)
-                  }}
-                  variant="outline"
-                >
-                  새 문서
-                </Button>
               </div>
+              
+              {/* Results Content */}
+              <SummarizationResultsDisplay result={result.result} />
             </CardContent>
           </Card>
         ) : (document && !selectedFile) || (id && sharedProcessingStatus?.isProcessing && sharedProcessingStatus.processingType === 'summarize') || (id && isLoadingDocument) ? (
@@ -626,6 +630,33 @@ export function SummarizationPage() {
           />
         ))}
       </ToastContainer>
+
+      {/* External API Dialog */}
+      {result && (
+        <SendToExternalDialog
+          isOpen={isExternalDialogOpen}
+          onClose={() => setIsExternalDialogOpen(false)}
+          data={{
+            document_id: id || document?.document_id || 'unknown',
+            type: 'summary',
+            content: result.result.summary_text || '',
+            metadata: {
+              user_id: 'current_user',
+              username: 'current_username',
+              filename: document?.filename || selectedFile?.name,
+              processing_time: result.processing_time_ms,
+              type: summaryLength,
+              style: summaryStyle
+            }
+          }}
+          onSuccess={(result) => {
+            addToast('success', '전송 완료', `${result.successful}/${result.total_endpoints} 엔드포인트로 성공적으로 전송되었습니다.`)
+          }}
+          onError={(error) => {
+            addToast('destructive', '전송 실패', error)
+          }}
+        />
+      )}
     </ErrorBoundary>
   )
 }
