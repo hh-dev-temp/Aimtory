@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { FileUpload } from '@/components/ui/file-upload'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { Toast } from '@/components/ui/toast'
 import { DetailView, DetailViewPanel, DocumentTabbedPanel } from '@/components/DetailView'
 import { TaggingResultsDisplay } from '@/components/TaggingResultsDisplay'
 import { SendToExternalDialog } from '@/components/SendToExternalDialog'
@@ -26,6 +27,17 @@ export function TaggingPage() {
   const [result, setResult] = useState<any>(null)
   const [backendStatus, setBackendStatus] = useState<'checking' | 'connected' | 'error'>('checking')
   const [isExternalDialogOpen, setIsExternalDialogOpen] = useState(false)
+  const [toasts, setToasts] = useState<Array<{id: string, variant: any, title: string, description?: string}>>([])
+
+  // Toast management functions
+  const addToast = (variant: 'success' | 'destructive' | 'warning' | 'info', title: string, description?: string) => {
+    const id = Math.random().toString(36).substr(2, 9)
+    setToasts(prev => [...prev, { id, variant, title, description }])
+  }
+
+  const removeToast = (id: string) => {
+    setToasts(prev => prev.filter(toast => toast.id !== id))
+  }
 
   // Check backend status on load
   useEffect(() => {
@@ -183,8 +195,7 @@ export function TaggingPage() {
       setDocument(documentObj)
 
     } catch (error) {
-      alert(`Processing failed: ${error}`)
-      alert(`Processing failed: ${error}`)
+      addToast('destructive', 'Processing failed', String(error))
     } finally {
       setIsProcessing(false)
     }
@@ -438,10 +449,24 @@ export function TaggingPage() {
             // Tags sent successfully
           }}
           onError={(error) => {
-            alert(`Failed to send tags: ${error}`)
+            addToast('destructive', 'Failed to send tags', error)
           }}
         />
       )}
+
+      {/* Toast Container */}
+      <div className="fixed top-4 right-4 z-50 flex flex-col gap-2">
+        {toasts.map((toast) => (
+          <Toast
+            key={toast.id}
+            variant={toast.variant}
+            title={toast.title}
+            description={toast.description}
+            onClose={() => removeToast(toast.id)}
+            duration={5000}
+          />
+        ))}
+      </div>
     </>
   )
 }

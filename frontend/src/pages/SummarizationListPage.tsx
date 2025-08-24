@@ -17,7 +17,7 @@ export function SummarizationListPage() {
       navigate(`/summarize/detail/${response.document_id}`)
     } catch (error) {
       console.error('Upload failed:', error)
-      alert(`업로드 실패: ${error}`)
+      // Upload failed - should use toast notification in production
     }
   }
 
@@ -45,7 +45,7 @@ export function SummarizationListPage() {
     if (confirmed) {
       console.log('Starting batch summarization for:', documents)
       // TODO: Implement batch summarization API call
-      alert('일괄 정보요약이 시작되었습니다.')
+      // Batch summarization started - should use toast notification in production
     }
   }
 

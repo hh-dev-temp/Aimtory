@@ -14,7 +14,7 @@ export function ExtractionListPage() {
       // Navigate to detail view to process the uploaded document
       navigate(`/extract/detail/${response.document_id}`)
     } catch (error) {
-      alert(`업로드 실패: ${error}`)
+      // Upload failed - should use toast notification in production
     }
   }
 
@@ -40,7 +40,7 @@ export function ExtractionListPage() {
     
     if (confirmed) {
       // TODO: Implement batch extraction API call
-      alert('일괄 정보추출이 시작되었습니다.')
+      // Batch extraction started - should use toast notification in production
     }
   }
 

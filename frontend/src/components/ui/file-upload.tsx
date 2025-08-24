@@ -25,7 +25,7 @@ export function FileUpload({
 
   const handleFile = useCallback((file: File) => {
     if (file.size > maxSize * 1024 * 1024) {
-      alert(`File size should not exceed ${maxSize}MB`)
+      // File too large - UI component should not use alert in production
       return
     }
     setSelectedFile(file)

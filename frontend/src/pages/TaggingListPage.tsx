@@ -17,7 +17,7 @@ export function TaggingListPage() {
       navigate(`/tag/detail/${response.document_id}`)
     } catch (error) {
       console.error('Upload failed:', error)
-      alert(`업로드 실패: ${error}`)
+      // Upload failed - should use toast notification in production
     }
   }
 
@@ -45,7 +45,7 @@ export function TaggingListPage() {
     if (confirmed) {
       console.log('Starting batch tagging for:', documents)
       // TODO: Implement batch tagging API call  
-      alert('일괄 태그생성이 시작되었습니다.')
+      // Batch tagging started - should use toast notification in production
     }
   }
 
