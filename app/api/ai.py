@@ -50,7 +50,7 @@ class SummarizeRequest(BaseModel):
     provider: str = Field(default="local", description="AI provider to use")
     model: Optional[str] = Field(default=None, description="Specific model to use")
     length: str = Field(default="m", description="Summary length: s/m/l")
-    style: str = Field(default="formal", description="Summary style: formal/Academic/Youtube/Custom")
+    style: str = Field(default="Formal", description="Summary style: Formal/Academic/Youtube/Custom")  # Client spec: summary style
     custom_style: Optional[str] = Field(default=None, description="Custom style description when style=Custom")
     metadata: Optional[Dict[str, Any]] = None
 
@@ -324,7 +324,7 @@ async def summarize_document(request: SummarizeRequest):
         if request.length not in ["s", "m", "l"]:
             raise ValidationError("length", request.length, "Length must be 's', 'm', or 'l'")
         
-        if request.style not in ["formal", "Academic", "Youtube", "Custom"]:
+        if request.style not in ["Formal", "Academic", "Youtube", "Custom"]:
             raise ValidationError("style", request.style, "Invalid summary style")
         
         if request.style == "Custom" and not request.custom_style:
