@@ -10,7 +10,8 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Trash2, Plus, Save, RotateCcw } from 'lucide-react'
+import { Trash2, Plus, Save, RotateCcw, Download, FileJson } from 'lucide-react'
+import { exportToCSV, exportToJSON, getExportFilename } from '@/utils/exportUtils'
 
 interface ExtractionField {
   key: string
@@ -113,6 +114,26 @@ export function ExtractionResultsTable({ result, onFieldsChange }: ExtractionRes
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Extraction Results</h3>
         <div className="flex items-center space-x-4">
+          {/* Export Buttons */}
+          <div className="flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportToCSV(editableFields, getExportFilename(result.document_id, 'extraction'))}
+            >
+              <Download className="h-4 w-4 mr-1" />
+              CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportToJSON(editableFields, getExportFilename(result.document_id, 'extraction'))}
+            >
+              <FileJson className="h-4 w-4 mr-1" />
+              JSON
+            </Button>
+          </div>
+          
           {/* Action Buttons */}
           <div className="flex items-center space-x-2">
             <Button

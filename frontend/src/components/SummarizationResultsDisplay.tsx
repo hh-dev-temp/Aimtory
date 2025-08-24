@@ -3,7 +3,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Save, X, RotateCcw, Edit3 } from 'lucide-react'
+import { Save, X, RotateCcw, Edit3, Download, FileText } from 'lucide-react'
+import { exportToText, exportToJSON, getExportFilename } from '@/utils/exportUtils'
 
 interface SummarizationResult {
   file_id: string
@@ -94,6 +95,26 @@ export function SummarizationResultsDisplay({
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Summary Results</h3>
         <div className="flex items-center space-x-4">
+          {/* Export Buttons */}
+          <div className="flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportToText(editableSummary, getExportFilename(result.file_id, 'summary'))}
+            >
+              <FileText className="h-4 w-4 mr-1" />
+              TXT
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportToJSON({ summary: editableSummary, metadata: { style, length, confidence: result.confidence } }, getExportFilename(result.file_id, 'summary'))}
+            >
+              <Download className="h-4 w-4 mr-1" />
+              JSON
+            </Button>
+          </div>
+          
           {/* Edit Controls */}
           <div className="flex items-center space-x-2">
             {!isEditing ? (

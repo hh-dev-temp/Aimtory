@@ -1,7 +1,9 @@
 import React from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tag } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tag, Download, FileJson } from 'lucide-react'
+import { exportToCSV, exportToJSON, getExportFilename } from '@/utils/exportUtils'
 
 interface TagItem {
   label: string
@@ -56,12 +58,35 @@ export function TaggingResultsDisplay({ result }: TaggingResultsDisplayProps) {
       {/* Header Info */}
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold">Tagging Results</h3>
-        <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-          <span>Provider: {result.provider}</span>
-          <span>•</span>
-          <span>Model: {result.model}</span>
-          <span>•</span>
-          <span>Time: {result.elapsed_ms}ms</span>
+        <div className="flex items-center space-x-4">
+          {/* Export Buttons */}
+          <div className="flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportToCSV(result.tags || [], getExportFilename(result.file_id, 'tags'))}
+            >
+              <Download className="h-4 w-4 mr-1" />
+              CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportToJSON(result.tags || [], getExportFilename(result.file_id, 'tags'))}
+            >
+              <FileJson className="h-4 w-4 mr-1" />
+              JSON
+            </Button>
+          </div>
+          
+          {/* Provider Info */}
+          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+            <span>Provider: {result.provider}</span>
+            <span>•</span>
+            <span>Model: {result.model}</span>
+            <span>•</span>
+            <span>Time: {result.elapsed_ms}ms</span>
+          </div>
         </div>
       </div>
 
