@@ -180,9 +180,7 @@ Mock docs count: {len(document_repo._mock_documents)}
                 page=page,
                 page_size=page_size
             )
-            print(f"[DEBUG] document_repo.list() returned {len(documents)} docs, total: {total}")
         except Exception as e:
-            print(f"[DEBUG] document_repo.list() failed: {e}")
             documents, total = document_repo.list_mock(
                 status=status,
                 filename=filename,
@@ -191,7 +189,6 @@ Mock docs count: {len(document_repo._mock_documents)}
                 page=page,
                 page_size=page_size
             )
-            print(f"[DEBUG] document_repo.list_mock() returned {len(documents)} docs, total: {total}")
         
         # Convert to response format
         doc_infos = []

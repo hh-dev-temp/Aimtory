@@ -157,10 +157,6 @@ export function DocumentListView({
   // Client-side filtering and sorting (API already handles server-side filtering)
   const filteredDocuments = documents
     .sort((a, b) => {
-      // DEBUG: Log filtering
-      if (documents.length > 0) {
-        console.log(`[DEBUG] Filtering ${documents.length} documents`);
-      }
       let aVal, bVal
       
       switch (sortField) {
@@ -189,10 +185,6 @@ export function DocumentListView({
       return 0
     })
   
-  // DEBUG: Log final filtered documents
-  if (documents.length > 0) {
-    console.log(`[DEBUG] Final filteredDocuments length:`, filteredDocuments.length);
-  }
 
   // Handle sorting
   const handleSort = (field: SortField) => {

@@ -70,13 +70,11 @@ export function SummarizationPage() {
         // Check current processing status
         const currentStatus = sharedState.sharedProcessingState.getProcessingStatus(id)
         setSharedProcessingStatus(currentStatus)
-        console.log('Initial shared processing status for', id, ':', currentStatus)
         
         // Subscribe to changes
         const unsubscribe = sharedState.sharedProcessingState.subscribe(() => {
           const updatedStatus = sharedState.sharedProcessingState.getProcessingStatus(id)
           setSharedProcessingStatus(updatedStatus)
-          console.log('Updated shared processing status for', id, ':', updatedStatus)
         })
         
         return unsubscribe
@@ -111,7 +109,6 @@ export function SummarizationPage() {
               }
             }
           } catch (e) {
-            console.log('Could not get cached filename')
           }
           
           // Load document info first
@@ -120,52 +117,43 @@ export function SummarizationPage() {
           
           // Try to load existing summarization results - PERSISTENCE FIX
           try {
-            console.log('Attempting to load summarization results for document:', id)
             const summaryData = await getSummarizationResult(id)
             if (summaryData && summaryData.result) {
-              console.log('Found existing summarization results:', summaryData)
               setResult(summaryData)
               // Also update shared state for cross-tab consistency
               const sharedState = await import('@/utils/sharedState')
               sharedState.sharedProcessingState.setSummarizationResult(id, summaryData)
             } else {
-              console.log('No summarization results found in API, checking shared state...')
               // Fallback: Check shared state for results
               const sharedState = await import('@/utils/sharedState')
               const sharedResult = sharedState.sharedProcessingState.getSummarizationResult(id)
               if (sharedResult) {
-                console.log('Found results in shared state:', sharedResult)
                 setResult(sharedResult)
               } else {
                 setResult(null)
               }
             }
           } catch (err) {
-            console.log('API call failed, checking shared state as fallback:', err)
             // Fallback: Check shared state for results
             try {
               const sharedState = await import('@/utils/sharedState')
               const sharedResult = sharedState.sharedProcessingState.getSummarizationResult(id)
               if (sharedResult) {
-                console.log('Found results in shared state fallback:', sharedResult)
                 setResult(sharedResult)
               } else {
                 setResult(null)
               }
             } catch (sharedErr) {
-              console.error('Failed to check shared state:', sharedErr)
               setResult(null)
             }
           }
           
           // Auto-start processing if 'start=true' query parameter and no existing results
           if (searchParams.get('start') === 'true' && !result) {
-            console.log('Auto-starting summarization for document:', id)
             // Small delay to ensure component is ready
             setTimeout(() => processDocument(), 100)
           }
         } catch (error) {
-          console.error('Failed to load document:', error)
           addToast('destructive', 'Failed to load document', 'Please try again or return to the list')
         } finally {
           setIsLoadingDocument(false)
@@ -180,7 +168,6 @@ export function SummarizationPage() {
     setSelectedFile(file)
     setResult(null) // Clear previous results
     setDocument(null) // Clear old document so we use the new uploaded one
-    console.log('File selected:', file.name)
   }
 
   const processDocument = async () => {
@@ -204,7 +191,6 @@ export function SummarizationPage() {
 
       if (selectedFile) {
         // 1. Upload new file
-        console.log('Uploading file...')
         setUploadProgress(30)
         const uploadResponse = await uploadDocument(selectedFile)
         setUploadProgress(100)
@@ -253,11 +239,9 @@ export function SummarizationPage() {
           if (docIndex >= 0) {
             docs[docIndex].summary_status = 'IN_PROGRESS'
             localStorage.setItem('documentListCache', JSON.stringify(docs))
-            console.log('Updated cached document status to IN_PROGRESS')
           }
         }
       } catch (e) {
-        console.error('Failed to update cache:', e)
       }
       
       const apiResponse = await summarizeDocument({
@@ -274,7 +258,6 @@ export function SummarizationPage() {
       sharedState.sharedProcessingState.setSummarizationResult(fileId, apiResponse)
       // PROCESSING UI FIX: Mark processing as complete
       sharedState.sharedProcessingState.setProcessing(fileId, false)
-      console.log('Saved summarization results to shared state for document:', fileId)
       
       console.log('Processing complete:', apiResponse)
 
@@ -294,7 +277,7 @@ export function SummarizationPage() {
       setDocument(documentObj)
 
     } catch (error) {
-      console.error('Processing failed:', error)
+      addToast('destructive', 'Processing failed', String(error))
       alert(`Processing failed: ${error}`)
     } finally {
       setIsProcessing(false)

@@ -9,20 +9,16 @@ export function ExtractionListPage() {
 
   const handleUpload = async (file: File) => {
     try {
-      console.log('Uploading file:', file.name)
       const response = await uploadDocument(file)
-      console.log('Upload successful:', response)
       
       // Navigate to detail view to process the uploaded document
       navigate(`/extract/detail/${response.document_id}`)
     } catch (error) {
-      console.error('Upload failed:', error)
       alert(`업로드 실패: ${error}`)
     }
   }
 
   const handleBulkUpload = async (documentIds: string[]) => {
-    console.log(`Successfully uploaded ${documentIds.length} documents:`, documentIds)
     // Refresh the document list to show the new documents
     window.location.reload()
   }
@@ -43,7 +39,6 @@ export function ExtractionListPage() {
     )
     
     if (confirmed) {
-      console.log('Starting batch extraction for:', documents)
       // TODO: Implement batch extraction API call
       alert('일괄 정보추출이 시작되었습니다.')
     }

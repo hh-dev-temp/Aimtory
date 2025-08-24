@@ -51,7 +51,6 @@ export function TaggingPage() {
               }
             }
           } catch (e) {
-            console.log('Could not get cached filename')
           }
           
           // Load document info first
@@ -60,52 +59,43 @@ export function TaggingPage() {
           
           // Try to load existing tagging results - PERSISTENCE FIX
           try {
-            console.log('Attempting to load tagging results for document:', id)
             const taggingData = await getTaggingResult(id)
             if (taggingData && taggingData.result) {
-              console.log('Found existing tagging results:', taggingData)
               setResult(taggingData)
               // Also update shared state for cross-tab consistency
               const sharedState = await import('@/utils/sharedState')
               sharedState.sharedProcessingState.setTaggingResult(id, taggingData)
             } else {
-              console.log('No tagging results found in API, checking shared state...')
               // Fallback: Check shared state for results
               const sharedState = await import('@/utils/sharedState')
               const sharedResult = sharedState.sharedProcessingState.getTaggingResult(id)
               if (sharedResult) {
-                console.log('Found results in shared state:', sharedResult)
                 setResult(sharedResult)
               } else {
                 setResult(null)
               }
             }
           } catch (err) {
-            console.log('API call failed, checking shared state as fallback:', err)
             // Fallback: Check shared state for results
             try {
               const sharedState = await import('@/utils/sharedState')
               const sharedResult = sharedState.sharedProcessingState.getTaggingResult(id)
               if (sharedResult) {
-                console.log('Found results in shared state fallback:', sharedResult)
                 setResult(sharedResult)
               } else {
                 setResult(null)
               }
             } catch (sharedErr) {
-              console.error('Failed to check shared state:', sharedErr)
               setResult(null)
             }
           }
           
           // Auto-start processing if 'start=true' query parameter and no existing results
           if (searchParams.get('start') === 'true' && !result) {
-            console.log('Auto-starting tagging for document:', id)
             // Small delay to ensure component is ready
             setTimeout(() => processDocument(), 100)
           }
         } catch (error) {
-          console.error('Failed to load document:', error)
         } finally {
           setIsLoadingDocument(false)
         }
@@ -119,7 +109,6 @@ export function TaggingPage() {
     setSelectedFile(file)
     setResult(null) // Clear previous results
     setDocument(null) // Clear old document so we use the new uploaded one
-    console.log('File selected:', file.name)
   }
 
   const processDocument = async () => {
@@ -136,7 +125,6 @@ export function TaggingPage() {
 
       if (selectedFile) {
         // 1. Upload new file
-        console.log('Uploading file...')
         const uploadResponse = await uploadDocument(selectedFile)
         fileId = uploadResponse.document_id
         
@@ -171,16 +159,13 @@ export function TaggingPage() {
         }
       }
 
-      console.log('Processing with tagging...')
       const apiResponse = await tagDocument(baseRequest)
       setResult(apiResponse)
       
       // PERSISTENCE FIX: Save results to shared state for cross-tab persistence
       const sharedState = await import('@/utils/sharedState')
       sharedState.sharedProcessingState.setTaggingResult(fileId, apiResponse)
-      console.log('Saved tagging results to shared state for document:', fileId)
       
-      console.log('Processing complete:', apiResponse)
 
       // Set document object so chat tab becomes enabled
       const documentObj = {
@@ -198,7 +183,7 @@ export function TaggingPage() {
       setDocument(documentObj)
 
     } catch (error) {
-      console.error('Processing failed:', error)
+      alert(`Processing failed: ${error}`)
       alert(`Processing failed: ${error}`)
     } finally {
       setIsProcessing(false)
@@ -450,10 +435,10 @@ export function TaggingPage() {
             }
           }}
           onSuccess={(result) => {
-            console.log('Tags sent successfully:', result)
+            // Tags sent successfully
           }}
           onError={(error) => {
-            console.error('Failed to send tags:', error)
+            alert(`Failed to send tags: ${error}`)
           }}
         />
       )}

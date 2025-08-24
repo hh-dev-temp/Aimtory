@@ -30,35 +30,26 @@ app = FastAPI(
 uploads_dir = "uploads"  # Use relative path
 if os.path.exists(uploads_dir):
     app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
-    print(f"SUCCESS: MOUNTED static files: {uploads_dir} -> /uploads")
 else:
-    print(f"ERROR: uploads directory not found at {uploads_dir}")
 
 # Initialize database connection on startup
 @app.on_event("startup")
 async def startup_event():
     """Initialize database connection and AI providers"""
-    print("Starting Aimtory Document AI API...")
     
     # Try to connect to Supabase (will fall back to mock if not available)
     success = db_manager.connect()
     if success:
-        print("CONNECTED to Supabase database")
     else:
-        print("WARNING Using mock data storage (Supabase not configured)")
-        print("   To connect to Supabase, set SUPABASE_URL and SUPABASE_ANON_KEY environment variables")
     
     # Pre-initialize AI providers to avoid blocking on first request
     from app.services.ai_provider import initialize_providers
-    print("Initializing AI providers...")
     initialize_providers()
-    print("AI providers ready")
 
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cleanup on shutdown"""
     db_manager.disconnect()
-    print("Aimtory Document AI API shutdown complete")
 
 # Add API Key middleware (optional for now - for development)
 app.add_middleware(OptionalAPIKeyMiddleware)
