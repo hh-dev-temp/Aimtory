@@ -105,7 +105,6 @@ export function ExtractionResultsTable({ result, onFieldsChange }: ExtractionRes
     setHasChanges(false)
     setEditingCell(null)
     // In a real app, this would save to backend
-    console.log('Saved changes:', editableFields)
   }
 
   return (

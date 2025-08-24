@@ -41,7 +41,7 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
       const response = await getChatSessions(document.document_id)
       setSessions(response.sessions)
     } catch (error) {
-      console.error('Failed to load chat sessions:', error)
+      // Failed to load chat sessions
       setSessions([])
     } finally {
       setLoadingSessions(false)
@@ -55,7 +55,7 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
       setCurrentSession(createdSession)
       setMessages([])
     } catch (error) {
-      console.error('Failed to create chat session:', error)
+      // Failed to create chat session
     }
   }
 
@@ -67,7 +67,7 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
       const sessionData = await getChatSession(session.session_id)
       setMessages(sessionData.messages || [])
     } catch (error) {
-      console.error('Failed to load messages:', error)
+      // Failed to load messages
       setMessages([])
     } finally {
       setIsLoading(false)
@@ -105,7 +105,7 @@ export function DocumentChat({ document, className }: DocumentChatProps) {
       loadChatSessions()
 
     } catch (error) {
-      console.error('Failed to send message:', error)
+      // Failed to send message
       // Remove the temporary user message on error and restore input
       setMessages(prev => prev.filter(msg => msg.message_id !== userMessage.message_id))
       setNewMessage(messageToSend)

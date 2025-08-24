@@ -9,20 +9,18 @@ export function SummarizationListPage() {
 
   const handleUpload = async (file: File) => {
     try {
-      console.log('Uploading file:', file.name)
       const response = await uploadDocument(file)
-      console.log('Upload successful:', response)
       
       // Navigate to detail view to process the uploaded document
       navigate(`/summarize/detail/${response.document_id}`)
     } catch (error) {
-      console.error('Upload failed:', error)
+      // Upload failed - should use toast notification in production
       // Upload failed - should use toast notification in production
     }
   }
 
   const handleBulkUpload = async (documentIds: string[]) => {
-    console.log(`Successfully uploaded ${documentIds.length} documents:`, documentIds)
+    // Successfully uploaded multiple documents
     // Refresh the document list to show the new documents
     window.location.reload()
   }
@@ -43,7 +41,7 @@ export function SummarizationListPage() {
     )
     
     if (confirmed) {
-      console.log('Starting batch summarization for:', documents)
+      // Starting batch summarization
       // TODO: Implement batch summarization API call
       // Batch summarization started - should use toast notification in production
     }

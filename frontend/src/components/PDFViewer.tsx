@@ -37,12 +37,6 @@ export function PDFViewer({ file, uploadPath, className }: PDFViewerProps) {
   }, [])
 
   const onDocumentLoadError = useCallback((error: Error) => {
-    console.error('PDF load error:', error)
-    console.error('Error details:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack
-    })
     setError(`PDF를 불러올 수 없습니다: ${error.message}`)
     setLoading(false)
   }, [])

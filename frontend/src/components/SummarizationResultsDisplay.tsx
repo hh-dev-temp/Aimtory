@@ -73,7 +73,7 @@ export function SummarizationResultsDisplay({
   const saveChanges = () => {
     setIsEditing(false)
     setHasChanges(false)
-    console.log('Saved summary:', editableSummary)
+    
   }
 
   const cancelEditing = () => {

@@ -119,7 +119,7 @@ export function SendToExternalDialog({
       onSuccess?.(result)
       
     } catch (error: any) {
-      console.error('External send error:', error)
+      
       onError?.(error?.message || '외부 API 전송 중 오류가 발생했습니다.')
     } finally {
       setIsSending(false)

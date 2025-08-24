@@ -9,20 +9,20 @@ export function TaggingListPage() {
 
   const handleUpload = async (file: File) => {
     try {
-      console.log('Uploading file:', file.name)
+      
       const response = await uploadDocument(file)
-      console.log('Upload successful:', response)
+      
       
       // Navigate to detail view to process the uploaded document
       navigate(`/tag/detail/${response.document_id}`)
     } catch (error) {
-      console.error('Upload failed:', error)
+      
       // Upload failed - should use toast notification in production
     }
   }
 
   const handleBulkUpload = async (documentIds: string[]) => {
-    console.log(`Successfully uploaded ${documentIds.length} documents:`, documentIds)
+    
     // Refresh the document list to show the new documents
     window.location.reload()
   }
@@ -43,7 +43,7 @@ export function TaggingListPage() {
     )
     
     if (confirmed) {
-      console.log('Starting batch tagging for:', documents)
+      
       // TODO: Implement batch tagging API call  
       // Batch tagging started - should use toast notification in production
     }

@@ -228,7 +228,7 @@ export function SummarizationPage() {
         }
       }
 
-      console.log('Processing with summarization...')
+      
       
       // Update cached document status to show "IN_PROGRESS"
       try {
@@ -259,7 +259,7 @@ export function SummarizationPage() {
       // PROCESSING UI FIX: Mark processing as complete
       sharedState.sharedProcessingState.setProcessing(fileId, false)
       
-      console.log('Processing complete:', apiResponse)
+      
 
       // Set document object so chat tab becomes enabled
       const documentObj = {
@@ -290,7 +290,7 @@ export function SummarizationPage() {
         const sharedState = await import('@/utils/sharedState')
         sharedState.sharedProcessingState.setProcessing(documentId, false)
       } catch (e) {
-        console.error('Failed to clear shared processing state:', e)
+        
       }
     }
   }
