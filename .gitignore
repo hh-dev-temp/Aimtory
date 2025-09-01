@@ -1,54 +1,24 @@
-# Aimtory Document AI - Git Ignore File
-
 # Environment Variables & Secrets
 .env
 .env.local
 .env.production
-*.key
-*_key.txt
-secrets/
-config/secrets.json
-
-# API Keys (CRITICAL - Don't expose Gemini API key!)
-GEMINI_API_KEY*
-*api_key*
-*secret*
 
 # Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
-.Python
 build/
-develop-eggs/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-pip-wheel-metadata/
-share/python-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Virtual Environment
 venv/
 env/
-ENV/
 .venv/
-
-# FastAPI / Uvicorn
-.pytest_cache/
-.coverage
-htmlcov/
 
 # Node.js / React
 node_modules/
@@ -57,100 +27,31 @@ yarn-debug.log*
 yarn-error.log*
 .npm
 .eslintcache
-build/
-dist/
 
-# Uploaded Files & Processing Results
+# Frontend build (keep source)
+frontend/build/
+frontend/dist/
+
+# User uploaded files (runtime data)
 uploads/
-*.pdf
-*.jpg
-*.jpeg
-*.png
-*.gif
-*.doc
-*.docx
-temp_files/
-processed/
-
-# Database & Storage
-*.db
-*.sqlite
-*.sqlite3
-database/
-mongo_data/
-minio_data/
-
-# Logs
-*.log
-logs/
-*.log.*
-log/
 
 # IDE & Editor Files
-.vscode/
+.vscode/settings.json
 .idea/
 *.swp
 *.swo
 *~
-.DS_Store
-Thumbs.db
 
 # OS Files
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
 
-# Test Files
-test_*.json
-sample_*.pdf
-demo_*.pdf
-*.test.*
+# Logs
+*.log
+logs/
 
 # Temporary Files
 *.tmp
 *.temp
 temp/
 tmp/
-cache/
-.cache/
-
-# Docker
-Dockerfile.dev
-docker-compose.override.yml
-.dockerignore
-
-# Backup Files
-*.bak
-*.backup
-*~
-backup/
-
-# AI Model Files (if any large models are downloaded)
-models/
-*.model
-*.bin
-weights/
-
-# Production Configs
-production.yaml
-prod.json
-deploy/
-
-# Documentation (keep main docs, ignore generated ones)
-docs/build/
-site/
-
-# Keep Important Files (use ! to override ignore)
-!CLAUDE.md
-!TOMORROW-START-HERE.md
-!README.md
-!requirements.txt
-!requirements-simple.txt
-!package.json
-!demo.html
-!demo-complete.html
-!Sample.pdf

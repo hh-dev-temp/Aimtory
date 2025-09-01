@@ -31,6 +31,7 @@ uploads_dir = "uploads"  # Use relative path
 if os.path.exists(uploads_dir):
     app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 else:
+    pass  # uploads directory doesn't exist, will be created when needed
 
 # Initialize database connection on startup
 @app.on_event("startup")
@@ -40,7 +41,9 @@ async def startup_event():
     # Try to connect to Supabase (will fall back to mock if not available)
     success = db_manager.connect()
     if success:
+        print("Connected to database successfully")
     else:
+        print("Using mock database fallback")
     
     # Pre-initialize AI providers to avoid blocking on first request
     from app.services.ai_provider import initialize_providers
